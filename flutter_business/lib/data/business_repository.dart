@@ -2,6 +2,11 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/business_dashboard_insights.dart';
 import '../models/business_account.dart';
 
+/// Readable message for any failure, without the technical wrapper.
+String businessErrorText(Object error) => error is PostgrestException
+    ? error.message
+    : '$error'.replaceFirst('Exception: ', '');
+
 class BusinessRepository {
   final SupabaseClient client;
   BusinessRepository(this.client);
@@ -157,7 +162,7 @@ class BusinessRepository {
   Future<List<Map<String, dynamic>>> adminOrders() async {
     final raw = await client
         .from('orders')
-        .select('id,order_number,kind,item_id,title,student_name,student_phone,qty,unit_price,discount,total,status,assignment_status,payment_status,payment_method,fulfillment_type,delivery_type,library_id,pickup_library_id,courier_id,delegate_id,checkout_group_id,checkout_request_key,delivery_area,delivery_landmark,delivery_fee,courier_fee,notes,library_note,delivery_note,platform_profit,teacher_profit,library_profit,courier_profit,delegate_profit,book_supplier_profit,created_at,updated_at,completed_at,delivered_at,cancellation_reason')
+        .select('id,order_number,kind,item_id,title,student_name,student_phone,qty,unit_price,discount,total,status,assignment_status,payment_status,payment_method,fulfillment_type,delivery_type,library_id,pickup_library_id,courier_id,delegate_id,checkout_group_id,checkout_request_key,delivery_area,delivery_landmark,delivery_location_url,delivery_fee,courier_fee,notes,library_note,delivery_note,platform_profit,teacher_profit,library_profit,courier_profit,delegate_profit,book_supplier_profit,created_at,updated_at,completed_at,delivered_at,cancellation_reason')
         .order('created_at', ascending: false)
         .limit(600);
     return (raw as List).cast<Map<String, dynamic>>();
@@ -244,6 +249,29 @@ class BusinessRepository {
     final map = Map<String, dynamic>.from(raw);
     if (map['ok'] != true) throw Exception('${map['error'] ?? 'تعذر تعيين الطلب'}');
     return map;
+  }
+
+  /// Reopens a courier-rejected delivery and gives it to another courier.
+  Future<void> adminReassignRejectedOrder(
+    String orderId, {
+    required String courierId,
+  }) async {
+    final dynamic raw;
+    try {
+      raw = await client.rpc('alin_admin_reassign_rejected_order', params: {
+        'p_order_id': orderId,
+        'p_courier_id': courierId,
+      });
+    } on PostgrestException catch (e) {
+      if (e.code == 'PGRST202' || e.code == '42883') {
+        throw Exception(
+          'تحويل الطلب المرفوض يحتاج تشغيل ملف قاعدة البيانات 025 أولاً',
+        );
+      }
+      rethrow;
+    }
+    if (raw is Map && raw['ok'] == true) return;
+    throw Exception('تعذر تحويل الطلب');
   }
 
   Future<Map<String, dynamic>> adminTransitionOrder(String orderId, String status, {String reason = ''}) async {

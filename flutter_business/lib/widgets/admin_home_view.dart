@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 
 import '../core/business_dashboard_insights.dart';
 import '../core/business_format.dart';
+import '../core/business_order_flow.dart';
 import '../core/business_order_list.dart';
 import 'business_brand.dart';
+import 'order_status_chip.dart';
 
 /// One thing that needs the manager, with a single action.
 class AdminHomeTask {
@@ -571,34 +573,6 @@ class AdminHomeView extends StatelessWidget {
     );
   }
 
-  static Color _statusColor(String status) => switch (status) {
-    'new' || 'pending' || 'pending_admin' => _amber,
-    'ready' => BusinessBrand.teal,
-    'cancelled' || 'canceled' || 'rejected' => BusinessBrand.danger,
-    'completed' || 'delivered' || 'done' => const Color(0xFF8292A6),
-    _ => _blue,
-  };
-
-  Widget _statusChip(String status) {
-    final color = _statusColor(status);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(
-        color: BusinessBrand.pastel(color, strength: .15),
-        borderRadius: BorderRadius.circular(7),
-      ),
-      child: Text(
-        statusLabel(status),
-        maxLines: 1,
-        style: TextStyle(
-          fontSize: 12.5,
-          fontWeight: FontWeight.w700,
-          color: Color.lerp(color, Colors.black, .42),
-        ),
-      ),
-    );
-  }
-
   Widget _recentOrders({required bool wide}) {
     final rows = groupedOrders.take(5).toList();
     return _panel(
@@ -639,6 +613,7 @@ class AdminHomeView extends StatelessWidget {
     final number = '${order['order_number'] ?? order['id'] ?? ''}';
     final area = '${order['delivery_area'] ?? ''}'.trim();
     final place = area.isEmpty ? 'استلام من مكتبة' : area;
+    final status = BusinessOrderFlow.leadStatus(order);
     const strong = TextStyle(
       fontSize: 14.5,
       fontWeight: FontWeight.w700,
@@ -684,7 +659,7 @@ class AdminHomeView extends StatelessWidget {
               children: [
                 Text(BusinessFormat.money(order['total']), style: strong),
                 const SizedBox(height: 4),
-                _statusChip('${order['status'] ?? ''}'),
+                OrderStatusChip(status: status, label: statusLabel(status)),
               ],
             ),
           ],

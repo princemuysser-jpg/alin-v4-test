@@ -1,9 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+
 import '../data/business_repository.dart';
 import '../core/business_dashboard_insights.dart';
 import '../core/business_format.dart';
+import '../core/business_order_flow.dart';
 import '../core/business_order_list.dart';
 import '../core/business_notification_signal.dart';
 import '../data/business_finance_repository.dart';
@@ -13,6 +16,9 @@ import '../widgets/business_role_navigation.dart';
 import '../widgets/business_brand.dart';
 import '../widgets/business_app_mark.dart';
 import '../widgets/admin_home_view.dart';
+import '../widgets/admin_order_panel.dart';
+import '../widgets/admin_orders_view.dart';
+import '../widgets/courier_picker_dialog.dart';
 import '../widgets/grouped_order_receipt_card.dart';
 import 'business_order_details_screen.dart';
 import 'admin_booklets_screen.dart';
@@ -56,7 +62,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   String orderSearch = '';
   String orderDateFilter = 'all';
   String orderSort = 'newest';
-  bool compactOrderView = false;
+  String? selectedOrderKey;
+  bool orderBusy = false;
+
+  /// Bumped whenever orders change, so a pushed order page stays current.
+  final ValueNotifier<int> orderRevision = ValueNotifier<int>(0);
   final TextEditingController orderSearchController = TextEditingController();
   String accountFilter = 'all';
   String accountSearch = '';
@@ -93,7 +103,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     if (!mounted || loading) return;
     try {
       final updated = await widget.repository.adminOrders();
-      if (mounted) setState(() => orders = updated);
+      if (mounted) _touchOrders(() => orders = updated);
     } catch (_) {}
   }
 
@@ -102,17 +112,21 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     _notificationTimer?.cancel();
     BusinessNotificationSignal.revision.removeListener(_notificationReceived);
     orderSearchController.dispose();
+    orderRevision.dispose();
     accountSearchController.dispose();
     receiptSearchController.dispose();
     financeSearchController.dispose();
     super.dispose();
   }
 
-  Future<void> load() async {
-    setState(() {
-      loading = true;
-      error = null;
-    });
+  Future<void> load({bool quiet = false}) async {
+    if (!mounted) return;
+    if (!quiet) {
+      setState(() {
+        loading = true;
+        error = null;
+      });
+    }
     try {
       final values = await Future.wait<Object?>([
         widget.repository.dashboardSummary(widget.account),
@@ -137,9 +151,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         ledger = (values[7] as List).cast<Map<String, dynamic>>();
         financeOverview = values[8] as Map<String, dynamic>?;
       });
+      orderRevision.value++;
     } catch (e) {
       if (!mounted) return;
-      setState(() => error = '$e'.replaceFirst('Exception: ', ''));
+      if (quiet) {
+        _snack('تعذر تحديث البيانات. اسحب للتحديث');
+      } else {
+        setState(() => error = businessErrorText(e));
+      }
     } finally {
       if (mounted) setState(() => loading = false);
     }
@@ -285,15 +304,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     }
     return '';
   }
-
-  List<Map<String, dynamic>> get visibleOrders => BusinessOrderList.select(
-    groupedOrders,
-    filter: orderFilter,
-    query: orderSearch,
-    cancellationReasonFilter: cancelReasonFilter,
-    dateFilter: orderDateFilter,
-    sort: orderSort,
-  );
 
   List<Map<String, dynamic>> get visibleAccounts {
     Iterable<Map<String, dynamic>> rows =
@@ -558,11 +568,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             'طلبين انرفضت',
             'طلبات انرفضت',
           ),
-          detail: 'بآخر 3 أيام. شوف السبب وتواصل ويا الطالب',
+          detail: 'بآخر 3 أيام. شوف السبب وحوّله لمندوب ثاني',
           action: 'شوفها',
           onTap: rejected.length == 1
-              ? () => _openOrderDetails(rejected.first)
-              : () => _openOrders('cancelled'),
+              ? () => _openOrderPage(rejected.first)
+              : () => _openOrders('rejected'),
         ),
       if (cash > 0)
         AdminHomeTask(
@@ -586,7 +596,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           detail: 'صارلها يومين أو أكثر بدون حركة',
           action: 'شوفها',
           onTap: stale.length == 1
-              ? () => _openOrderDetails(stale.first)
+              ? () => _openOrderPage(stale.first)
               : () => _openOrders('ready'),
         ),
       if (isAdmin && review.isNotEmpty)
@@ -648,7 +658,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         const ['teacher_remaining', 'book_supplier_pending'],
       ),
       onOpenOrders: _openOrders,
-      onOpenOrder: _openOrderDetails,
+      onOpenOrder: _openOrderPage,
       onOpenFinance: _openFinanceCenter,
       statusLabel: _status,
     );
@@ -764,834 +774,233 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 
+  Map<String, dynamic>? _orderByKey(String key) {
+    for (final order in groupedOrders) {
+      if ('${order['_checkout_key']}' == key) return order;
+    }
+    return null;
+  }
+
+  String _placeOf(Map<String, dynamic> order) {
+    if (isDeliveryOrder(order)) {
+      final area = '${order['delivery_area'] ?? ''}'.trim();
+      return area.isEmpty ? 'توصيل' : area;
+    }
+    final id = '${order['library_id'] ?? order['pickup_library_id'] ?? ''}'.trim();
+    return id.isEmpty ? 'استلام من مكتبة' : _accountName(id);
+  }
+
+  Widget _orderPanel(Map<String, dynamic> order) {
+    final courier = BusinessOrderFlow.courierId(order);
+    final library =
+        '${order['library_id'] ?? order['pickup_library_id'] ?? ''}'.trim();
+    return AdminOrderPanel(
+      order: order,
+      courierName: courier.isEmpty ? '' : _courierName(courier),
+      libraryName: library.isEmpty ? '' : _accountName(library),
+      busy: orderBusy,
+      statusLabel: _status,
+      onStep: (step) => _runOrderStep(order, step),
+      onChangeCourier: () => _assignCourier(order),
+      onChangeStatus: () => _changeOrderStatus(order),
+      onCancel: () => _cancelOrder(order),
+      onDetails: () => _openOrderDetails(order),
+      onCall: () => _openExternal(
+        'tel:${'${order['student_phone'] ?? ''}'.replaceAll(RegExp('[^0-9+]'), '')}',
+      ),
+      onMap: () => _openExternal('${order['delivery_location_url'] ?? ''}'),
+    );
+  }
+
+  Future<void> _openExternal(String value) async {
+    final uri = Uri.tryParse(value.trim());
+    if (uri == null || !const {'tel', 'https'}.contains(uri.scheme)) {
+      _snack('الرابط غير صالح');
+      return;
+    }
+    if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+      _snack('تعذر الفتح على هذا الجهاز');
+    }
+  }
+
+  /// Phone view of one order. It follows the live data after every action.
+  Future<void> _openOrderPage(Map<String, dynamic> order) async {
+    final key = checkoutKey(order);
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ValueListenableBuilder<int>(
+          valueListenable: orderRevision,
+          builder: (_, _, _) => Scaffold(
+            backgroundColor: BusinessBrand.runtimeBackground,
+            appBar: AppBar(
+              backgroundColor: Colors.white,
+              foregroundColor: BusinessBrand.ink,
+              title: const Text('الطلب'),
+              shape: const Border(
+                bottom: BorderSide(color: BusinessBrand.border),
+              ),
+            ),
+            body: ListView(
+              padding: const EdgeInsets.all(14),
+              children: [
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 620),
+                    child: Material(
+                      color: BusinessBrand.runtimeCard,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        side: const BorderSide(color: BusinessBrand.border),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: _orderPanel(_orderByKey(key) ?? order),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _touchOrders(VoidCallback change) {
+    if (!mounted) return;
+    setState(change);
+    orderRevision.value++;
+  }
+
+  /// Runs one order action at a time, then refreshes without a blank screen.
+  Future<void> _orderAction(
+    Future<void> Function() action,
+    String success,
+  ) async {
+    if (orderBusy) return;
+    _touchOrders(() => orderBusy = true);
+    try {
+      await action();
+      _snack(success);
+    } catch (e) {
+      _snack(businessErrorText(e));
+    }
+    await load(quiet: true);
+    _touchOrders(() => orderBusy = false);
+  }
+
+  Future<void> _runOrderStep(
+    Map<String, dynamic> order,
+    OrderNextStep step,
+  ) async {
+    switch (step.action) {
+      case OrderAction.assignCourier:
+        return _assignCourier(order);
+      case OrderAction.reassignCourier:
+        return _assignCourier(order, rejected: true);
+      case OrderAction.complete:
+        final confirmed = await _confirmDelivered(order);
+        if (!confirmed) return;
+      case OrderAction.startPreparing:
+      case OrderAction.markReady:
+      case OrderAction.handToCourier:
+      case OrderAction.startDelivery:
+        break;
+    }
+    await _orderAction(
+      () => widget.repository.adminTransitionOrder(
+        '${order['id']}',
+        step.target!,
+      ),
+      'صار: ${_status(step.target!)}',
+    );
+  }
+
+  Future<bool> _confirmDelivered(Map<String, dynamic> order) async {
+    final delivery = isDeliveryOrder(order);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('تأكيد التسليم'),
+        content: Text(
+          'الطالب ${order['student_name'] ?? ''} استلم الطلب، '
+          '${delivery ? 'والمندوب' : 'والمكتبة'} استلم منه ${money(order['total'])}.\n\n'
+          'بعد التأكيد تنحسب الأرباح وما يرجع الطلب مفتوح.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('رجوع'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('نعم، تم التسليم'),
+          ),
+        ],
+      ),
+    );
+    return ok == true;
+  }
+
   Widget _orders() {
     final grouped = groupedOrders;
-    final visible = BusinessOrderList.select(
-      grouped,
-      filter: orderFilter,
-      query: orderSearch,
-      cancellationReasonFilter: cancelReasonFilter,
-      dateFilter: orderDateFilter,
-      sort: orderSort,
-    );
-    int countFor(String filter) => BusinessOrderList.select(
-      grouped,
-      filter: filter,
-      query: orderSearch,
-      dateFilter: orderDateFilter,
-    ).length;
-
-    final cancellationReasons = grouped
+    List<Map<String, dynamic>> select(String filter, {String reason = 'all'}) =>
+        BusinessOrderList.select(
+          grouped,
+          filter: filter,
+          query: orderSearch,
+          cancellationReasonFilter: reason,
+          dateFilter: orderDateFilter,
+          sort: orderSort,
+        );
+    final reasons = grouped
         .where((o) => BusinessOrderList.allStatus(
           o, const {'cancelled', 'canceled', 'rejected'}))
         .map(BusinessOrderList.cancellationReason)
         .where((reason) => reason.isNotEmpty)
         .toSet().toList()..sort();
+    final reason = cancelReasonFilter == '__without_reason__' ||
+            reasons.contains(cancelReasonFilter)
+        ? cancelReasonFilter
+        : 'all';
 
-    final selectedReason = cancelReasonFilter == 'all' ||
-            cancelReasonFilter == '__without_reason__' ||
-            cancellationReasons.contains(cancelReasonFilter)
-        ? cancelReasonFilter : 'all';
-
-    final hasFilters = orderSearch.trim().isNotEmpty ||
-        orderFilter != 'active' ||
-        orderDateFilter != 'all' ||
-        orderSort != 'newest' ||
-        cancelReasonFilter != 'all';
-    final wide = MediaQuery.sizeOf(context).width >= 700;
-
-    return ListView.builder(
-      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: EdgeInsets.fromLTRB(wide ? 20 : 14, 16, wide ? 20 : 14, 28),
-      itemCount: visible.length + 1,
-      itemBuilder: (context, i) {
-        if (i > 0) {
-          final order = visible[i - 1];
-          return compactOrderView ? _compactOrderCard(order) : _orderCard(order);
+    return AdminOrdersView(
+      orders: select(orderFilter, reason: reason),
+      openCount: grouped.where((o) => !BusinessOrderList.isClosed(o)).length,
+      countFor: (filter) => select(filter).length,
+      filter: orderFilter,
+      dateFilter: orderDateFilter,
+      sort: orderSort,
+      cancelReason: reason,
+      cancelReasons: reasons,
+      searchController: orderSearchController,
+      selectedKey: selectedOrderKey,
+      busy: orderBusy,
+      statusLabel: _status,
+      placeOf: _placeOf,
+      onFilter: (value) => setState(() => orderFilter = value),
+      onSearch: (value) => setState(() => orderSearch = value),
+      onDate: (value) => setState(() => orderDateFilter = value),
+      onSort: (value) => setState(() => orderSort = value),
+      onCancelReason: (value) => setState(() => cancelReasonFilter = value),
+      onReceipts: () => setState(() => index = 5),
+      onClear: () => setState(() {
+        orderSearch = '';
+        orderSearchController.clear();
+        orderDateFilter = 'all';
+        orderSort = 'newest';
+        cancelReasonFilter = 'all';
+      }),
+      onSelect: (order, {required wide}) {
+        if (wide) {
+          setState(() => selectedOrderKey = checkoutKey(order));
+        } else {
+          _openOrderPage(order);
         }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('إدارة الطلبات', style: TextStyle(
-                        fontSize: 23, fontWeight: FontWeight.w900,
-                        color: BusinessBrand.ink)),
-                      SizedBox(height: 4),
-                      Text('مركز التحكم بالطلبات، الحالات والتوصيل',
-                        style: TextStyle(fontSize: 12.5,
-                          color: BusinessBrand.muted)),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'تحديث الطلبات',
-                  onPressed: _refreshAll,
-                  icon: const Icon(Icons.refresh_rounded,
-                    color: BusinessBrand.navy),
-                ),
-              ],
-            ),
-            const SizedBox(height: 15),
-            Wrap(
-              spacing: 9,
-              runSpacing: 9,
-              children: [
-                _ordersPulse('الكل', grouped.length, Icons.receipt_long_rounded,
-                  BusinessBrand.navy, () => setState(() => orderFilter = 'all')),
-                _ordersPulse('الجديدة', countFor('new'),
-                  Icons.fiber_new_rounded, BusinessBrand.teal,
-                  () => setState(() => orderFilter = 'new')),
-                _ordersPulse('تجهيز', countFor('preparing'),
-                  Icons.print_rounded, BusinessBrand.warning,
-                  () => setState(() => orderFilter = 'preparing')),
-                _ordersPulse('الجاهزة', countFor('ready'),
-                  Icons.inventory_2_rounded, const Color(0xFF397ACA),
-                  () => setState(() => orderFilter = 'ready')),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BusinessBrand.panelDecoration(),
-              child: Column(
-                children: [
-                  TextField(
-                    controller: orderSearchController,
-                    onChanged: (value) => setState(() => orderSearch = value),
-                    textInputAction: TextInputAction.search,
-                    decoration: InputDecoration(
-                      hintText: 'رقم الطلب، الطالب، الهاتف، المنطقة أو المادة',
-                      prefixIcon: const Icon(Icons.search_rounded),
-                      suffixIcon: orderSearch.isEmpty ? null : IconButton(
-                        tooltip: 'مسح البحث',
-                        onPressed: () {
-                          orderSearchController.clear();
-                          setState(() => orderSearch = '');
-                        },
-                        icon: const Icon(Icons.close_rounded),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(children: [
-                      _orderFilterChip('الحالية', 'active', countFor('active')),
-                      _orderFilterChip('جديد', 'new', countFor('new')),
-                      _orderFilterChip('تجهيز', 'preparing', countFor('preparing')),
-                      _orderFilterChip('بالطريق', 'delivering', countFor('delivering')),
-                      _orderFilterChip('جاهز', 'ready', countFor('ready')),
-                      _orderFilterChip('مكتمل', 'done', countFor('done')),
-                      _orderFilterChip('ملغي', 'cancelled', countFor('cancelled')),
-                      _orderFilterChip('الكل', 'all', grouped.length),
-                    ]),
-                  ),
-                  const SizedBox(height: 12),
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final stack = constraints.maxWidth < 520;
-                      final date = _orderDropdown(
-                        label: 'الفترة',
-                        icon: Icons.date_range_rounded,
-                        value: orderDateFilter,
-                        choices: const {
-                          'all': 'كل التواريخ', 'today': 'اليوم',
-                          'week': 'آخر 7 أيام', 'month': 'هذا الشهر',
-                        },
-                        onChanged: (value) => setState(() => orderDateFilter = value),
-                      );
-                      final sort = _orderDropdown(
-                        label: 'الترتيب',
-                        icon: Icons.sort_rounded,
-                        value: orderSort,
-                        choices: const {
-                          'newest': 'الأحدث أولاً', 'oldest': 'الأقدم أولاً',
-                          'highest': 'الأعلى مبلغاً',
-                        },
-                        onChanged: (value) => setState(() => orderSort = value),
-                      );
-                      return stack
-                          ? Column(children: [
-                              date, const SizedBox(height: 10), sort,
-                            ])
-                          : Row(children: [
-                              Expanded(child: date),
-                              const SizedBox(width: 10),
-                              Expanded(child: sort),
-                            ]);
-                    },
-                  ),
-                  if (orderFilter == 'cancelled') ...[
-                    const SizedBox(height: 10),
-                    DropdownButtonFormField<String>(
-                      key: ValueKey(selectedReason),
-                      initialValue: selectedReason,
-                      isExpanded: true,
-                      decoration: const InputDecoration(
-                        labelText: 'سبب الإلغاء',
-                        prefixIcon: Icon(Icons.report_gmailerrorred_rounded),
-                      ),
-                      items: [
-                        const DropdownMenuItem(value: 'all',
-                          child: Text('كل الأسباب')),
-                        const DropdownMenuItem(value: '__without_reason__',
-                          child: Text('بدون سبب مسجل')),
-                        ...cancellationReasons.map((reason) =>
-                          DropdownMenuItem(value: reason,
-                            child: Text(reason, overflow: TextOverflow.ellipsis))),
-                      ],
-                      onChanged: (value) {
-                        if (value != null) {
-                          setState(() => cancelReasonFilter = value);
-                        }
-                      },
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(height: 13),
-            Row(
-              children: [
-                Expanded(child: Text(
-                  '${visible.length} طلب مطابق',
-                  style: const TextStyle(color: BusinessBrand.ink,
-                    fontSize: 14, fontWeight: FontWeight.w900),
-                )),
-                if (hasFilters)
-                  TextButton.icon(
-                    onPressed: () {
-                      orderSearchController.clear();
-                      setState(() {
-                        orderSearch = '';
-                        orderFilter = 'active';
-                        orderDateFilter = 'all';
-                        orderSort = 'newest';
-                        cancelReasonFilter = 'all';
-                      });
-                    },
-                    icon: const Icon(Icons.filter_alt_off_rounded, size: 17),
-                    label: const Text('مسح الفلاتر'),
-                  ),
-                IconButton(
-                  tooltip: compactOrderView ? 'عرض التفاصيل' : 'العرض المختصر',
-                  onPressed: () => setState(() => compactOrderView = !compactOrderView),
-                  icon: Icon(compactOrderView ?
-                    Icons.view_agenda_rounded : Icons.view_list_rounded,
-                    color: BusinessBrand.navy),
-                ),
-              ],
-            ),
-            if (visible.isEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 10, bottom: 24),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 35, horizontal: 18),
-                  decoration: BusinessBrand.panelDecoration(),
-                  child: const Column(children: [
-                    Icon(Icons.search_off_rounded, size: 42,
-                      color: BusinessBrand.muted),
-                    SizedBox(height: 10),
-                    Text('ماكو طلبات مطابقة للفلاتر الحالية',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: BusinessBrand.ink,
-                        fontWeight: FontWeight.w800)),
-                  ]),
-                ),
-              ),
-            const SizedBox(height: 8),
-          ],
-        );
       },
-    );
-  }
-
-  Widget _ordersPulse(
-    String label, int count, IconData icon, Color accent, VoidCallback action,
-  ) => Material(
-    color: BusinessBrand.pastel(accent, strength: .14),
-    borderRadius: BorderRadius.circular(15),
-    child: InkWell(
-      borderRadius: BorderRadius.circular(15),
-      onTap: action,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(15),
-          border: Border.all(color: accent.withValues(alpha: .22)),
-        ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Container(
-            width: 34, height: 34,
-            decoration: BoxDecoration(color: Colors.white.withValues(alpha: .80),
-              borderRadius: BorderRadius.circular(11)),
-            child: Icon(icon, color: accent, size: 19),
-          ),
-          const SizedBox(width: 8),
-          Text('$count', style: const TextStyle(fontSize: 17,
-            color: BusinessBrand.ink, fontWeight: FontWeight.w900)),
-          const SizedBox(width: 6),
-          Text(label, style: const TextStyle(
-            color: BusinessBrand.muted, fontSize: 11.5)),
-        ]),
-      ),
-    ),
-  );
-
-  Widget _orderDropdown({
-    required String label,
-    required IconData icon,
-    required String value,
-    required Map<String, String> choices,
-    required ValueChanged<String> onChanged,
-  }) => DropdownButtonFormField<String>(
-    key: ValueKey('$label:$value'),
-    initialValue: value,
-    isExpanded: true,
-    decoration: InputDecoration(labelText: label, prefixIcon: Icon(icon)),
-    items: choices.entries.map((entry) => DropdownMenuItem<String>(
-      value: entry.key,
-      child: Text(entry.value, overflow: TextOverflow.ellipsis),
-    )).toList(),
-    onChanged: (next) {
-      if (next != null) onChanged(next);
-    },
-  );
-
-  Color _orderAccent(String status) => switch (status) {
-    'cancelled' || 'canceled' || 'rejected' => BusinessBrand.danger,
-    'completed' || 'delivered' || 'done' => BusinessBrand.success,
-    'ready' => const Color(0xFF397ACA),
-    'processing' || 'printing' || 'assigned' || 'accepted' => BusinessBrand.warning,
-    'out_for_delivery' || 'picked_up' => const Color(0xFF7454A9),
-    _ => BusinessBrand.teal,
-  };
-
-  Widget _compactOrderCard(Map<String, dynamic> order) {
-    final rawStatus = '${order['status'] ?? ''}';
-    final lines = BusinessOrderList.items(order);
-    final heading = '${order['student_name'] ?? 'طالب غير محدد'}';
-    final id = '${order['order_number'] ?? order['id'] ?? '—'}';
-    final amount = money(order['total']);
-    final delivery = isDeliveryOrder(order);
-    final accent = _orderAccent(rawStatus);
-    return Card(
-      color: BusinessBrand.pastel(accent, strength: .13),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: accent.withValues(alpha: .22)),
-      ),
-      margin: const EdgeInsets.only(bottom: 9),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: () => _openOrderDetails(order),
-        child: Padding(
-          padding: const EdgeInsets.all(13),
-          child: Row(children: [
-            Container(
-              width: 41, height: 41,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: .8),
-                borderRadius: BorderRadius.circular(12)),
-              child: Icon(delivery ? Icons.local_shipping_outlined :
-                Icons.storefront_outlined, color: accent),
-            ),
-            const SizedBox(width: 11),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('طلب #$id', maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: BusinessBrand.ink,
-                      fontWeight: FontWeight.w900, fontSize: 13.5)),
-                  const SizedBox(height: 3),
-                  Text('$heading • ${lines.length} مادة',
-                    maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: BusinessBrand.muted,
-                      fontSize: 11.5)),
-                  const SizedBox(height: 3),
-                  Text(amount, style: const TextStyle(
-                    color: BusinessBrand.navy, fontWeight: FontWeight.w900)),
-                ],
-              ),
-            ),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  _orderStatusChip(rawStatus),
-                  const SizedBox(height: 6),
-                  const Text('التفاصيل', style: TextStyle(
-                    color: BusinessBrand.muted, fontSize: 10)),
-                ],
-              ),
-            ),
-          ]),
-        ),
-      ),
-    );
-  }
-
-  Widget _orderFilterChip(String label, String value, int count) {
-    final selected = orderFilter == value;
-    final accent = switch (value) {
-      'new' => const Color(0xFF18A957),
-      'processing' || 'preparing' => const Color(0xFFFF8A00),
-      'delivering' => const Color(0xFF7454A9),
-      'ready' => const Color(0xFF0088FF),
-      'done' => const Color(0xFF7C3AED),
-      'cancelled' => const Color(0xFFE11D48),
-      'active' => const Color(0xFF14B8A6),
-      _ => const Color(0xFF475569),
-    };
-    final emoji = switch (value) {
-      'new' => '🆕',
-      'processing' => '🛠️',
-      'ready' => '📦',
-      'done' => '✅',
-      'cancelled' => '❌',
-      'active' => '⚡',
-      _ => '📋',
-    };
-
-    return Padding(
-      padding: const EdgeInsetsDirectional.only(end: 8),
-      child: ChoiceChip(
-        selected: selected,
-        onSelected: (_) => setState(() => orderFilter = value),
-        label: Text('$emoji $label  $count'),
-        labelStyle: TextStyle(
-          fontWeight: FontWeight.w900,
-          color: selected ? Colors.white : accent,
-        ),
-        selectedColor: accent,
-        backgroundColor: accent.withValues(alpha: .08),
-        side: BorderSide(color: accent.withValues(alpha: selected ? 1 : .25)),
-      ),
-    );
-  }
-
-
-  Widget _orderCard(Map<String, dynamic> o) {
-    final deliveryOrder = isDeliveryOrder(o);
-    final status = '${o['status'] ?? ''}';
-    final cancelReason = _cancellationReason(o);
-    final accent = switch (status) {
-      'cancelled' || 'canceled' || 'rejected' => const Color(0xFFE11D48),
-      'completed' || 'delivered' || 'done' => const Color(0xFF16A34A),
-      'ready' => const Color(0xFF0088FF),
-      'processing' || 'printing' || 'assigned' || 'accepted' =>
-        const Color(0xFFFF8A00),
-      'out_for_delivery' || 'picked_up' => const Color(0xFF7C3AED),
-      _ => const Color(0xFF14B8A6),
-    };
-    final itemCount = number(o['_item_count']).round();
-    final qtyCount = number(o['_qty_count']).round();
-    final items =
-        ((o['_items'] as List?) ?? const <dynamic>[])
-            .whereType<Map>()
-            .map((e) => Map<String, dynamic>.from(e))
-            .toList();
-    final courierId = '${o['courier_id'] ?? o['delegate_id'] ?? ''}'.trim();
-    final libraryId =
-        '${o['library_id'] ?? o['pickup_library_id'] ?? ''}'.trim();
-
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      elevation: 0,
-      color: BusinessBrand.pastel(accent, strength: .085),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: accent.withValues(alpha: .22)),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: () => _openOrderDetails(o),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: accent.withValues(alpha: .10),
-                      borderRadius: BorderRadius.circular(13),
-                    ),
-                    child: Icon(
-                      deliveryOrder
-                          ? Icons.delivery_dining_rounded
-                          : Icons.storefront_rounded,
-                      color: accent,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'طلب #${o['order_number'] ?? o['id']}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Color(0xFF143B68),
-                            fontSize: 15,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          itemCount > 1
-                              ? '$itemCount مواد • $qtyCount قطعة'
-                              : '${o['title'] ?? 'طلب'}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Color(0xFF667085),
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  _orderStatusChip(status),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(11),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: .72),
-                  borderRadius: BorderRadius.circular(13),
-                ),
-                child: Column(
-                  children: [
-                    _orderSafeLine(
-                      Icons.person_rounded,
-                      'الطالب',
-                      '${o['student_name'] ?? '—'}',
-                    ),
-                    const SizedBox(height: 7),
-                    _orderSafeLine(
-                      Icons.phone_rounded,
-                      'الهاتف',
-                      '${o['student_phone'] ?? '—'}',
-                    ),
-                    const SizedBox(height: 7),
-                    _orderSafeLine(
-                      deliveryOrder
-                          ? Icons.local_shipping_rounded
-                          : Icons.store_rounded,
-                      'الاستلام',
-                      deliveryOrder ? 'توصيل مندوب' : 'استلام من مكتبة',
-                    ),
-                    const SizedBox(height: 7),
-                    _orderSafeLine(
-                      Icons.location_on_rounded,
-                      'المنطقة',
-                      '${o['delivery_area'] ?? o['delivery_landmark'] ?? '—'}',
-                    ),
-                    const SizedBox(height: 7),
-                    _orderSafeLine(
-                      Icons.payments_rounded,
-                      'الإجمالي',
-                      money(o['total']),
-                      valueColor: const Color(0xFFFF7A00),
-                    ),
-                  ],
-                ),
-              ),
-              if (items.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(11),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: .72),
-                    borderRadius: BorderRadius.circular(13),
-                    border: Border.all(color: const Color(0xFFEEF2F6)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'مواد الطلب',
-                        style: TextStyle(
-                          color: Color(0xFF143B68),
-                          fontSize: 12,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      ...items.take(4).map(
-                        (item) => Padding(
-                          padding: const EdgeInsets.only(bottom: 4),
-                          child: Text(
-                            '• ${item['title'] ?? 'مادة'} × ${(number(item['qty']) <= 0 ? 1 : number(item['qty'])).round()}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Color(0xFF475467),
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ),
-                      if (items.length > 4)
-                        Text(
-                          '+ ${items.length - 4} مواد أخرى',
-                          style: TextStyle(
-                            color: accent,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-              if (courierId.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                _orderSafeLine(
-                  Icons.delivery_dining_rounded,
-                  'المندوب',
-                  _courierName(courierId),
-                ),
-              ],
-              if (libraryId.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                _orderSafeLine(
-                  Icons.storefront_rounded,
-                  'المكتبة',
-                  _accountName(libraryId),
-                ),
-              ],
-              if (cancelReason.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(11),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFFE9EE),
-                    borderRadius: BorderRadius.circular(13),
-                    border: Border.all(color: const Color(0xFFFFC2D0)),
-                  ),
-                  child: Text(
-                    'سبب الإلغاء: $cancelReason',
-                    style: const TextStyle(
-                      color: Color(0xFF9F1239),
-                      fontSize: 12,
-                      height: 1.35,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              ],
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 7,
-                runSpacing: 7,
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: () => _openOrderDetails(o),
-                    icon: const Icon(Icons.visibility_rounded, size: 18),
-                    label: const Text('التفاصيل'),
-                  ),
-                  if (deliveryOrder && !isClosed(o))
-                    OutlinedButton.icon(
-                      onPressed: () => _assignCourier(o),
-                      icon: const Icon(Icons.delivery_dining_rounded, size: 18),
-                      label: const Text('تعيين مندوب'),
-                    ),
-                  if (!isClosed(o))
-                    OutlinedButton.icon(
-                      onPressed: () => _cancelOrder(o),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFFC1123F),
-                        side: const BorderSide(color: Color(0xFFFFB7C7)),
-                      ),
-                      icon: const Icon(Icons.cancel_rounded, size: 18),
-                      label: const Text('إلغاء الطلب'),
-                    ),
-                  if (!isClosed(o))
-                    FilledButton.icon(
-                      onPressed: () => _changeOrderStatus(o),
-                      icon: const Icon(Icons.sync_alt_rounded, size: 18),
-                      label: const Text('تغيير الحالة'),
-                    ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _orderSafeLine(
-    IconData icon,
-    String label,
-    String value, {
-    Color valueColor = const Color(0xFF143B68),
-  }) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, size: 17, color: const Color(0xFF667085)),
-        const SizedBox(width: 7),
-        SizedBox(
-          width: 72,
-          child: Text(
-            label,
-            style: const TextStyle(
-              color: Color(0xFF667085),
-              fontSize: 11.5,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-        Expanded(
-          child: Text(
-            value,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: valueColor,
-              fontSize: 12,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _orderMiniPanel({
-    required IconData icon,
-    required String title,
-    required String value,
-    required String subtitle,
-    required Color accent,
-  }) {
-    return Container(
-      constraints: const BoxConstraints(minHeight: 86),
-      padding: const EdgeInsets.all(11),
-      decoration: BoxDecoration(
-        color: accent.withValues(alpha: .07),
-        borderRadius: BorderRadius.circular(13),
-        border: Border.all(color: accent.withValues(alpha: .13)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, color: accent, size: 18),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 10.5,
-                    color: Color(0xFF667085),
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  value,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Color(0xFF143B68),
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Color(0xFF667085),
-                    fontSize: 10.5,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _orderAssignmentPill(
-    IconData icon,
-    String label,
-    String value,
-    Color accent,
-  ) {
-    return Container(
-      constraints: const BoxConstraints(maxWidth: 280),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: accent.withValues(alpha: .07),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: accent.withValues(alpha: .14)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 16, color: accent),
-          const SizedBox(width: 6),
-          Text(
-            '$label: ',
-            style: const TextStyle(
-              color: Color(0xFF667085),
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          Flexible(
-            child: Text(
-              value,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: Color(0xFF143B68),
-                fontSize: 11.5,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-          ),
-        ],
-      ),
+      onStep: _runOrderStep,
+      panelBuilder: _orderPanel,
     );
   }
 
@@ -1623,69 +1032,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       ],
     ),
   );
-
-  Widget _orderStatusChip(String status) {
-    final (background, foreground, emoji) = switch (status) {
-      'completed' || 'delivered' || 'done' => (
-          const Color(0xFFDDFCE8),
-          const Color(0xFF087A36),
-          '✅',
-        ),
-      'cancelled' || 'canceled' || 'rejected' => (
-          const Color(0xFFFFE0E7),
-          const Color(0xFFC1123F),
-          '❌',
-        ),
-      'ready' => (
-          const Color(0xFFDBEEFF),
-          const Color(0xFF006DCC),
-          '📦',
-        ),
-      'processing' || 'printing' || 'assigned' || 'accepted' => (
-          const Color(0xFFFFE9C7),
-          const Color(0xFFB85C00),
-          '🛠️',
-        ),
-      'out_for_delivery' || 'picked_up' => (
-          const Color(0xFFEDE1FF),
-          const Color(0xFF6C21C9),
-          '🚚',
-        ),
-      'new' => (
-          const Color(0xFFDCFCE7),
-          const Color(0xFF11823F),
-          '🆕',
-        ),
-      'pending' || 'pending_admin' => (
-          const Color(0xFFFFF2BF),
-          const Color(0xFF9A6500),
-          '⏳',
-        ),
-      _ => (
-          const Color(0xFFE8F1FB),
-          const Color(0xFF143B68),
-          '📌',
-        ),
-    };
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: foreground.withValues(alpha: .16)),
-      ),
-      child: Text(
-        '$emoji ${_status(status)}',
-        style: TextStyle(
-          fontSize: 10.8,
-          color: foreground,
-          fontWeight: FontWeight.w900,
-        ),
-      ),
-    );
-  }
-
 
   Future<void> _openOrderDetails(Map<String, dynamic> order) async {
     final items =
@@ -3132,78 +2478,57 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     ]);
   }
 
-  Future<void> _assignCourier(Map<String, dynamic> order) async {
+  Future<void> _assignCourier(
+    Map<String, dynamic> order, {
+    bool rejected = false,
+  }) async {
     if (!isDeliveryOrder(order)) {
       _snack('طلبات المكتبة تذهب مباشرة إلى المكتبة المختارة ولا تحتاج تعيين');
       return;
     }
-    final courierItems = couriers
-        .where((e) => '${e['status']}' == 'active')
-        .toList();
-    if (courierItems.isEmpty) {
+    final current = BusinessOrderFlow.courierId(order);
+    final open = groupedOrders.where((o) => !BusinessOrderList.isClosed(o));
+    final choices = [
+      for (final courier in couriers)
+        if ('${courier['status']}' == 'active')
+          CourierChoice(
+            id: '${courier['id']}',
+            name: '${courier['name'] ?? 'مندوب'}',
+            available: '${courier['availability'] ?? 'available'}' == 'available',
+            coversArea: BusinessOrderFlow.coversArea(courier, order),
+            openOrders: open
+                .where((o) =>
+                    BusinessOrderFlow.courierId(o) == '${courier['id']}')
+                .length,
+            isCurrent: '${courier['id']}' == current,
+          ),
+    ];
+    if (choices.isEmpty) {
       _snack('لا يوجد مندوب فعّال حالياً');
       return;
     }
-    String? courierId =
-        '${order['courier_id'] ?? order['delegate_id'] ?? ''}'.isEmpty
-        ? null
-        : '${order['courier_id'] ?? order['delegate_id']}';
-    final ok = await showDialog<bool>(
+    final chosen = await showDialog<String>(
       context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setLocal) => AlertDialog(
-          title: Text(
-            number(order['_item_count']) > 1
-                ? 'تعيين مندوب للطلب كامل'
-                : 'تعيين مندوب',
-          ),
-          content: DropdownButtonFormField<String?>(
-            initialValue: courierId,
-            decoration: const InputDecoration(labelText: 'المندوب'),
-            items: [
-              const DropdownMenuItem<String?>(
-                value: null,
-                child: Text('اختر المندوب'),
-              ),
-              ...courierItems.map(
-                (e) => DropdownMenuItem<String?>(
-                  value: '${e['id']}',
-                  child: Text('${e['name']}'),
-                ),
-              ),
-            ],
-            onChanged: (v) => setLocal(() => courierId = v),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('إلغاء'),
-            ),
-            FilledButton(
-              onPressed: courierId == null
-                  ? null
-                  : () => Navigator.pop(context, true),
-              child: const Text('تعيين'),
-            ),
-          ],
-        ),
+      builder: (_) => CourierPickerDialog(
+        title: rejected ? 'حوّل الطلب لمندوب ثاني' : 'اختار المندوب',
+        subtitle: _placeOf(order),
+        choices: choices,
+        rejected: rejected,
       ),
     );
-    if (ok != true || courierId == null) return;
-    try {
-      await widget.repository.adminAssignOrder(
-        '${order['id']}',
-        courierId: courierId,
-      );
-      await load();
-      _snack(
-        number(order['_item_count']) > 1
-            ? 'تم تعيين المندوب لكل مواد الطلب'
-            : 'تم تعيين المندوب',
-      );
-    } catch (e) {
-      _snack('$e'.replaceFirst('Exception: ', ''));
-    }
+    if (chosen == null) return;
+    await _orderAction(
+      () => rejected
+          ? widget.repository.adminReassignRejectedOrder(
+              '${order['id']}',
+              courierId: chosen,
+            )
+          : widget.repository.adminAssignOrder(
+              '${order['id']}',
+              courierId: chosen,
+            ),
+      rejected ? 'تحوّل الطلب للمندوب الجديد' : 'تم تعيين المندوب',
+    );
   }
 
   Future<String?> _askCancellationReason() async {
@@ -3308,33 +2633,19 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   Future<void> _cancelOrder(Map<String, dynamic> order) async {
     final reason = await _askCancellationReason();
     if (reason == null || reason.trim().isEmpty) return;
-    try {
-      await widget.repository.adminTransitionOrder(
+    await _orderAction(
+      () => widget.repository.adminTransitionOrder(
         '${order['id']}',
         'cancelled',
         reason: reason.trim(),
-      );
-      await load();
-      if (mounted) {
-        setState(() {
-          orderFilter = 'cancelled';
-          cancelReasonFilter = reason.trim();
-        });
-      }
-      _snack('تم إلغاء الطلب وتسجيل السبب');
-    } catch (e) {
-      _snack('$e'.replaceFirst('Exception: ', ''));
-    }
+      ),
+      'تم إلغاء الطلب وتسجيل السبب',
+    );
   }
 
   Future<void> _changeOrderStatus(Map<String, dynamic> order) async {
-    const statuses = [
-      'processing',
-      'ready',
-      'completed',
-      'delivered',
-    ];
-    String value = '${order['status']}';
+    const statuses = ['processing', 'ready', 'completed'];
+    String value = BusinessOrderFlow.leadStatus(order);
     if (!statuses.contains(value)) value = 'processing';
     final selected = await showDialog<String>(
       context: context,
@@ -3364,13 +2675,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       ),
     );
     if (selected == null) return;
-    try {
-      await widget.repository.adminTransitionOrder('${order['id']}', selected);
-      await load();
-      _snack('تم تحديث الطلب');
-    } catch (e) {
-      _snack('$e'.replaceFirst('Exception: ', ''));
-    }
+    if (selected == 'completed' && !await _confirmDelivered(order)) return;
+    await _orderAction(
+      () => widget.repository.adminTransitionOrder('${order['id']}', selected),
+      'تم تحديث الطلب',
+    );
   }
 
   Future<void> _createAccount() async {

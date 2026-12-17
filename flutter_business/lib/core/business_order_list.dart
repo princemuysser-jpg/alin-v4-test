@@ -56,6 +56,7 @@ class BusinessOrderList {
         'delivering' => anyStatus(order, deliveringStatuses),
         'ready' => anyStatus(order, {'ready'}),
         'done' => allStatus(order, {'completed', 'delivered', 'done'}),
+        'rejected' => anyStatus(order, {'rejected'}),
         'cancelled' => allStatus(order, {'cancelled', 'canceled', 'rejected'}),
         'active' => !isClosed(order),
         _ => true,
