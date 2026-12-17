@@ -371,15 +371,16 @@ class AdminHomeView extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(18, 13, 18, 4),
               child: Row(
                 children: [
-                  const Text(
-                    'الطلبات المفتوحة',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: BusinessBrand.ink,
+                  const Expanded(
+                    child: Text(
+                      'الطلبات المفتوحة',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: BusinessBrand.ink,
+                      ),
                     ),
                   ),
-                  const Spacer(),
                   Text(
                     '$open',
                     style: const TextStyle(
