@@ -2,17 +2,22 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import '../data/business_repository.dart';
+import '../core/business_dashboard_insights.dart';
+import '../core/business_format.dart';
 import '../core/business_order_list.dart';
 import '../core/business_notification_signal.dart';
+import '../data/business_finance_repository.dart';
 import '../data/business_notification_repository.dart';
 import '../models/business_account.dart';
 import '../widgets/business_role_navigation.dart';
 import '../widgets/business_brand.dart';
 import '../widgets/business_app_mark.dart';
-import '../widgets/business_command_center.dart';
+import '../widgets/admin_home_view.dart';
 import '../widgets/grouped_order_receipt_card.dart';
 import 'business_order_details_screen.dart';
 import 'admin_booklets_screen.dart';
+import 'admin_finance_v2_screen.dart';
+import 'admin_store_management_screen.dart';
 import 'business_notifications_screen.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
@@ -43,6 +48,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   List<Map<String, dynamic>> products = [];
   List<Map<String, dynamic>> settlements = [];
   List<Map<String, dynamic>> ledger = [];
+
+  /// Official balances. Null means the service did not answer.
+  Map<String, dynamic>? financeOverview;
   String orderFilter = 'active';
   String cancelReasonFilter = 'all';
   String orderSearch = '';
@@ -106,7 +114,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       error = null;
     });
     try {
-      final values = await Future.wait([
+      final values = await Future.wait<Object?>([
         widget.repository.dashboardSummary(widget.account),
         widget.repository.adminOrders(),
         widget.repository.adminAccounts(),
@@ -115,6 +123,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         widget.repository.adminProducts(),
         widget.repository.adminSettlements(),
         widget.repository.adminLedger(),
+        _loadFinanceOverview(),
       ]);
       if (!mounted) return;
       setState(() {
@@ -126,12 +135,22 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         products = (values[5] as List).cast<Map<String, dynamic>>();
         settlements = (values[6] as List).cast<Map<String, dynamic>>();
         ledger = (values[7] as List).cast<Map<String, dynamic>>();
+        financeOverview = values[8] as Map<String, dynamic>?;
       });
     } catch (e) {
       if (!mounted) return;
       setState(() => error = '$e'.replaceFirst('Exception: ', ''));
     } finally {
       if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Future<Map<String, dynamic>?> _loadFinanceOverview() async {
+    try {
+      return await widget.repository.adminFinanceOverviewV2();
+    } catch (_) {
+      // The rest of the dashboard stays usable; the home shows "غير متوفر".
+      return null;
     }
   }
 
@@ -165,7 +184,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   num number(dynamic value) => num.tryParse('$value') ?? 0;
-  String money(dynamic value) => '${number(value).round()} د.ع';
+  String money(dynamic value) => BusinessFormat.money(value);
 
   bool isClosed(Map<String, dynamic> o) {
     final items = (o['_items'] as List?)?.cast<Map<String, dynamic>>() ?? [o];
@@ -441,6 +460,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               ),
             )
           : RefreshIndicator(onRefresh: load, child: pages[index]),
+      bottomNavigationBar: desktop ? null : _phoneNavigation(),
     );
 
     if (!desktop) return content;
@@ -468,388 +488,211 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   Widget _scroll(List<Widget> children) =>
       ListView(padding: const EdgeInsets.all(16), children: children);
 
-  Widget _home() {
-    final grouped = groupedOrders;
-    final newCount = grouped.where((o) => _groupHasStatus(o, const {
-      'new',
-      'pending',
-      'pending_admin',
-    })).length;
-    final printingCount = grouped.where((o) => _groupHasStatus(o, const {
-      'assigned',
-      'accepted',
-      'processing',
-      'printing',
-      'picked_up',
-      'out_for_delivery',
-    })).length;
-    final readyCount = grouped.where((o) => _groupHasStatus(o, const {
-      'ready',
-    })).length;
-    final deliveredCount = grouped.where(_groupDelivered).length;
-    final cancelledCount = grouped.where(_groupCancelled).length;
+  void _openOrders(String filter) => setState(() {
+    orderFilter = filter;
+    orderSearch = '';
+    orderSearchController.clear();
+    orderDateFilter = 'all';
+    cancelReasonFilter = 'all';
+    index = 1;
+  });
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final wide = constraints.maxWidth >= 700;
-        final metricColumns = constraints.maxWidth >= 1050
-            ? 4
-            : constraints.maxWidth >= 700
-            ? 3
-            : 2;
-        final sectionColumns = constraints.maxWidth >= 900 ? 3 : 2;
+  Future<void> _openPage(Widget page) async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+    if (mounted) await load();
+  }
 
-        return ListView(
-          padding: EdgeInsets.fromLTRB(
-            wide ? 20 : 14,
-            16,
-            wide ? 20 : 14,
-            28,
+  void _openFinanceCenter() =>
+      _openPage(AdminFinanceV2Screen(repository: widget.repository));
+
+  num? _financeValue(List<String> keys) {
+    final source = financeOverview;
+    if (source == null || !source.containsKey(keys.first)) return null;
+    return keys.fold<num>(0, (sum, key) => sum + number(source[key]));
+  }
+
+  static String _countLabel(int count, String one, String two, String many) =>
+      count == 1 ? one : count == 2 ? two : '$count $many';
+
+  List<AdminHomeTask> _homeTasks(
+    List<Map<String, dynamic>> grouped,
+    DateTime now,
+  ) {
+    final isAdmin = widget.account.role == 'admin';
+    final waiting = BusinessDashboardInsights.waitingForCourier(grouped);
+    final rejected = BusinessDashboardInsights.recentlyRejected(
+      grouped,
+      now: now,
+    );
+    final stale = BusinessDashboardInsights.staleReady(grouped, now: now);
+    final review = BusinessDashboardInsights.bookletsToReview(booklets);
+    final low = BusinessDashboardInsights.lowStock(products);
+    final cash = _financeValue(const ['collector_remaining']) ?? 0;
+
+    return [
+      if (waiting.isNotEmpty)
+        AdminHomeTask(
+          icon: Icons.delivery_dining_rounded,
+          accent: BusinessBrand.warning,
+          title: _countLabel(
+            waiting.length,
+            'طلب واحد ينتظر مندوب',
+            'طلبين تنتظر مندوب',
+            'طلبات تنتظر مندوب',
           ),
-          children: [
-            _hero(),
-            const SizedBox(height: 18),
-            BusinessCommandCenter(
-              groupedOrders: grouped,
-              newOrders: newCount,
-              processingOrders: printingCount,
-              readyOrders: readyCount,
-              unreadNotifications: unreadNotifications,
-              onNewOrders: () => setState(() {
-                orderFilter = 'new';
-                index = 1;
-              }),
-              onProcessing: () => setState(() {
-                orderFilter = 'processing';
-                index = 1;
-              }),
-              onReadyOrders: () => setState(() {
-                orderFilter = 'ready';
-                index = 1;
-              }),
-              onNotifications: _openNotifications,
-              onRefresh: _refreshAll,
-            ),
-            const SizedBox(height: 22),
-            _sectionTitle('حالة الطلبات', 'ملخص من آخر الطلبات المحمّلة'),
-            const SizedBox(height: 10),
-            GridView.count(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              crossAxisCount: metricColumns,
-              crossAxisSpacing: 10,
-              mainAxisSpacing: 10,
-              childAspectRatio: wide ? 1.9 : 1.35,
-              children: [
-                _metricCard(
-                  'طلب جديد',
-                  '${newCount}',
-                  Icons.shopping_cart_checkout_rounded,
-                  const Color(0xFF16A34A),
-                  const Color(0xFFE9F9EF),
-                ),
-                _metricCard(
-                  'قيد التنفيذ',
-                  '${printingCount}',
-                  Icons.print_rounded,
-                  const Color(0xFFE58B00),
-                  const Color(0xFFFFF4DB),
-                ),
-                _metricCard(
-                  'جاهز',
-                  '${readyCount}',
-                  Icons.inventory_2_rounded,
-                  const Color(0xFF1677FF),
-                  const Color(0xFFEAF3FF),
-                ),
-                _metricCard(
-                  'تم التسليم',
-                  '${deliveredCount}',
-                  Icons.check_circle_rounded,
-                  const Color(0xFF6D28D9),
-                  const Color(0xFFF1EBFF),
-                ),
-                _metricCard(
-                  'ملغي',
-                  '${cancelledCount}',
-                  Icons.cancel_rounded,
-                  const Color(0xFFE11D48),
-                  const Color(0xFFFFEAF0),
-                ),
-                _metricCard(
-                  'كل الطلبات',
-                  '${summary['orders'] ?? grouped.length}',
-                  Icons.receipt_long_rounded,
-                  const Color(0xFF143B68),
-                  const Color(0xFFEAF2FB),
-                ),
-              ],
-            ),
-            const SizedBox(height: 18),
-            _sectionTitle('الملخص المالي', 'أهم أرقام المنصة الحالية'),
-            const SizedBox(height: 10),
-            GridView.count(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              crossAxisCount: metricColumns >= 3 ? 3 : 2,
-              crossAxisSpacing: 10,
-              mainAxisSpacing: 10,
-              childAspectRatio: wide ? 2.05 : 1.45,
-              children: [
-                _metricCard(
-                  'إجمالي المبيعات',
-                  money(summary['total_sales']),
-                  Icons.bar_chart_rounded,
-                  const Color(0xFF1677FF),
-                  const Color(0xFFEAF3FF),
-                ),
-                _metricCard(
-                  'ربح المنصة',
-                  money(summary['platform_profit']),
-                  Icons.savings_rounded,
-                  const Color(0xFF16A34A),
-                  const Color(0xFFE9F9EF),
-                ),
-                _metricCard(
-                  'مستحقات المدرسين',
-                  money(summary['teacher_remaining']),
-                  Icons.school_rounded,
-                  const Color(0xFF7C3AED),
-                  const Color(0xFFF1EBFF),
-                ),
-              ],
-            ),
-            const SizedBox(height: 18),
-            _sectionTitle('نشاط المنصة', 'الحسابات الفعالة المرتبطة بالمنصة'),
-            const SizedBox(height: 10),
-            GridView.count(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              crossAxisCount: metricColumns,
-              crossAxisSpacing: 10,
-              mainAxisSpacing: 10,
-              childAspectRatio: wide ? 1.9 : 1.35,
-              children: [
-                _metricCard(
-                  'المكتبات',
-                  '${summary['libraries'] ?? 0}',
-                  Icons.store_rounded,
-                  const Color(0xFFDB2777),
-                  const Color(0xFFFFEAF5),
-                ),
-                _metricCard(
-                  'المندوبون',
-                  '${summary['couriers'] ?? 0}',
-                  Icons.delivery_dining_rounded,
-                  const Color(0xFF0284C7),
-                  const Color(0xFFE8F7FF),
-                ),
-                _metricCard(
-                  'المطابع',
-                  '${summary['printers'] ?? 0}',
-                  Icons.print_rounded,
-                  const Color(0xFF475569),
-                  const Color(0xFFF1F5F9),
-                ),
-                _metricCard(
-                  'المدرسون',
-                  '${summary['teachers'] ?? 0}',
-                  Icons.groups_rounded,
-                  const Color(0xFF9333EA),
-                  const Color(0xFFF5EBFF),
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            _sectionTitle('الأقسام الرئيسية', 'وصول سريع لأكثر أدوات المدير استخداماً'),
-            const SizedBox(height: 10),
-            GridView.count(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              crossAxisCount: sectionColumns,
-              crossAxisSpacing: 10,
-              mainAxisSpacing: 10,
-              childAspectRatio: wide ? 2.35 : 1.45,
-              children: [
-                _quickSection(
-                  'الطلبات',
-                  'إدارة جميع الطلبات',
-                  Icons.receipt_long_rounded,
-                  () => setState(() => index = 1),
-                ),
-                _quickSection(
-                  'الحسابات',
-                  'المدرسون والمكتبات والمندوبون',
-                  Icons.groups_rounded,
-                  () => setState(() => index = 2),
-                ),
-                _quickSection(
-                  'المالية',
-                  'الذمم والتسويات والأرباح',
-                  Icons.account_balance_wallet_rounded,
-                  () => setState(() => index = 3),
-                ),
-                _quickSection(
-                  'المحتوى',
-                  'الملازم والمنتجات',
-                  Icons.inventory_2_rounded,
-                  () => setState(() => index = 4),
-                ),
-                if (widget.account.role == 'admin')
-                  _quickSection(
-                    'إدارة الملازم',
-                    'إضافة وفلترة وتعديل الملازم',
-                    Icons.auto_stories_rounded,
-                    _openBooklets,
-                  ),
-                _quickSection(
-                  'الوصولات',
-                  'وصولات الطلبات المكتملة',
-                  Icons.receipt_rounded,
-                  () => setState(() => index = 5),
-                ),
-                _quickSection(
-                  'الإشعارات',
-                  'عرض آخر التنبيهات والمتابعة',
-                  Icons.notifications_outlined,
-                  _openNotifications,
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            Row(
-              children: [
-                const Expanded(
-                  child: Text(
-                    'آخر الطلبات',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w900,
-                      color: Color(0xFF143B68),
-                    ),
-                  ),
-                ),
-                TextButton(
-                  onPressed: () => setState(() => index = 1),
-                  child: const Text('عرض الكل'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            if (grouped.isEmpty)
-              const Card(
-                child: Padding(
-                  padding: EdgeInsets.all(22),
-                  child: Center(child: Text('لا توجد طلبات بعد')),
-                ),
-              )
-            else
-              ...grouped.take(4).map(_orderCard),
-          ],
-        );
-      },
+          detail: waiting.length == 1
+              ? '${waiting.first['student_name'] ?? ''}، ${waiting.first['delivery_area'] ?? ''}'
+              : 'عيّن المندوب حتى يبدي التوصيل',
+          action: waiting.length == 1 ? 'عيّن' : 'شوفها',
+          onTap: waiting.length == 1
+              ? () => _assignCourier(waiting.first)
+              : () => _openOrders('new'),
+        ),
+      if (rejected.isNotEmpty)
+        AdminHomeTask(
+          icon: Icons.report_problem_outlined,
+          accent: BusinessBrand.danger,
+          title: _countLabel(
+            rejected.length,
+            'طلب واحد انرفض',
+            'طلبين انرفضت',
+            'طلبات انرفضت',
+          ),
+          detail: 'بآخر 3 أيام. شوف السبب وتواصل ويا الطالب',
+          action: 'شوفها',
+          onTap: rejected.length == 1
+              ? () => _openOrderDetails(rejected.first)
+              : () => _openOrders('cancelled'),
+        ),
+      if (cash > 0)
+        AdminHomeTask(
+          icon: Icons.payments_outlined,
+          accent: const Color(0xFF12958D),
+          title: '${money(cash)} لازم تستلمها',
+          detail: 'عند المندوبين والمكتبات',
+          action: 'استلم',
+          onTap: _openFinanceCenter,
+        ),
+      if (stale.isNotEmpty)
+        AdminHomeTask(
+          icon: Icons.schedule_rounded,
+          accent: const Color(0xFF3F78C9),
+          title: _countLabel(
+            stale.length,
+            'طلب جاهز وما انستلم',
+            'طلبين جاهزة وما انستلمت',
+            'طلبات جاهزة وما انستلمت',
+          ),
+          detail: 'صارلها يومين أو أكثر بدون حركة',
+          action: 'شوفها',
+          onTap: stale.length == 1
+              ? () => _openOrderDetails(stale.first)
+              : () => _openOrders('ready'),
+        ),
+      if (isAdmin && review.isNotEmpty)
+        AdminHomeTask(
+          icon: Icons.menu_book_rounded,
+          accent: const Color(0xFF66788C),
+          title: _countLabel(
+            review.length,
+            'ملزمة تنتظر المراجعة',
+            'ملزمتين تنتظر المراجعة',
+            'ملازم تنتظر المراجعة',
+          ),
+          detail: '${review.first['title'] ?? 'ملزمة'}',
+          action: 'راجع',
+          onTap: _openBooklets,
+        ),
+      if (isAdmin && low.isNotEmpty)
+        AdminHomeTask(
+          icon: Icons.inventory_2_outlined,
+          accent: BusinessBrand.warning,
+          title: _countLabel(
+            low.length,
+            'منتج قرّب يخلص',
+            'منتجين قرّبت تخلص',
+            'منتجات قرّبت تخلص',
+          ),
+          detail: low
+              .take(2)
+              .map((row) => '${row['name'] ?? row['title'] ?? 'منتج'}')
+              .join('، '),
+          action: 'شوفها',
+          onTap: () => _openPage(
+            AdminStoreManagementScreen(repository: widget.repository),
+          ),
+        ),
+    ];
+  }
+
+  Widget _home() {
+    final now = DateTime.now();
+    final grouped = groupedOrders;
+    return AdminHomeView(
+      now: now,
+      tasks: _homeTasks(grouped, now),
+      groupedOrders: grouped,
+      weekProfit: BusinessDashboardInsights.weekPlatformProfit(
+        orders,
+        today: now,
+      ),
+      salesByDay: BusinessDashboardInsights.deliveredSalesByDay(
+        orders,
+        today: now,
+      ),
+      totalSales: summary.containsKey('total_sales')
+          ? number(summary['total_sales'])
+          : null,
+      owedToPlatform: _financeValue(const ['collector_remaining']),
+      owedByPlatform: _financeValue(
+        const ['teacher_remaining', 'book_supplier_pending'],
+      ),
+      onOpenOrders: _openOrders,
+      onOpenOrder: _openOrderDetails,
+      onOpenFinance: _openFinanceCenter,
+      statusLabel: _status,
     );
   }
 
-  bool _groupHasStatus(Map<String, dynamic> order, Set<String> statuses) {
-    final raw = order['_items'];
-    final items = raw is List
-        ? raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
-        : <Map<String, dynamic>>[order];
-    return items.any((item) => statuses.contains('${item['status']}'));
-  }
+  static const _phoneSections = [0, 1, 3, 4, 2];
 
-  bool _groupDelivered(Map<String, dynamic> order) {
-    final raw = order['_items'];
-    final items = raw is List
-        ? raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
-        : <Map<String, dynamic>>[order];
-    return items.isNotEmpty &&
-        items.every(
-          (item) => const {
-            'completed',
-            'delivered',
-            'done',
-          }.contains('${item['status']}'),
-        );
-  }
-
-  bool _groupCancelled(Map<String, dynamic> order) {
-    final raw = order['_items'];
-    final items = raw is List
-        ? raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
-        : <Map<String, dynamic>>[order];
-    return items.isNotEmpty &&
-        items.every(
-          (item) => const {
-            'cancelled',
-            'rejected',
-          }.contains('${item['status']}'),
-        );
-  }
-
-  Widget _hero() => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-    decoration: BoxDecoration(
-      gradient: BusinessBrand.heroGradient,
-      borderRadius: BorderRadius.circular(24),
-      boxShadow: const [
-        BoxShadow(color: BusinessBrand.panelShadow, blurRadius: 24, offset: Offset(0, 9)),
-      ],
-    ),
-    child: Row(
-      children: [
-        const BusinessAppMark(size: 42),
-        const SizedBox(width: 11),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'مرحباً ${widget.account.name}',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 19,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'مركز المتابعة • الطلبات والمبيعات والشركاء',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: Color(0xFFE5EFF7), height: 1.4, fontSize: 12.5),
-              ),
-            ],
-          ),
+  Widget _phoneNavigation() {
+    // Receipts belong to orders in the phone bar.
+    final section = index == 5 ? 1 : index;
+    return NavigationBar(
+      height: 66,
+      selectedIndex: _phoneSections.indexOf(section),
+      onDestinationSelected: (value) =>
+          setState(() => index = _phoneSections[value]),
+      destinations: const [
+        NavigationDestination(
+          icon: Icon(Icons.home_outlined),
+          selectedIcon: Icon(Icons.home_rounded),
+          label: 'الرئيسية',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.receipt_long_outlined),
+          selectedIcon: Icon(Icons.receipt_long_rounded),
+          label: 'الطلبات',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.account_balance_wallet_outlined),
+          selectedIcon: Icon(Icons.account_balance_wallet_rounded),
+          label: 'المالية',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.storefront_outlined),
+          selectedIcon: Icon(Icons.storefront_rounded),
+          label: 'المتجر',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.groups_outlined),
+          selectedIcon: Icon(Icons.groups_rounded),
+          label: 'الحسابات',
         ),
       ],
-    ),
-  );
-
-  Widget _sectionTitle(String title, String subtitle) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(
-        title,
-        style: const TextStyle(
-          fontSize: 18,
-          fontWeight: FontWeight.w900,
-          color: Color(0xFF143B68),
-        ),
-      ),
-      const SizedBox(height: 2),
-      Text(
-        subtitle,
-        style: const TextStyle(
-          fontSize: 12.5,
-          color: Color(0xFF667085),
-        ),
-      ),
-    ],
-  );
+    );
+  }
 
   Widget _metricCard(
     String label,
@@ -920,100 +763,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       ),
     );
   }
-
-  Widget _quickSection(
-    String title,
-    String subtitle,
-    IconData icon,
-    VoidCallback onTap,
-  ) {
-    final accent = switch (title) {
-      'الطلبات' => const Color(0xFFFF7A00),
-      'الحسابات' => const Color(0xFF7C3AED),
-      'المالية' => const Color(0xFF00A86B),
-      'المحتوى' => const Color(0xFF0088FF),
-      'إدارة الملازم' => const Color(0xFF30888D),
-      'الوصولات' => const Color(0xFFE11D8A),
-      _ => const Color(0xFF14B8A6),
-    };
-    final emoji = switch (title) {
-      'الطلبات' => '🛒',
-      'الحسابات' => '👥',
-      'المالية' => '💰',
-      'المحتوى' => '📚',
-      'الوصولات' => '🧾',
-      _ => '✨',
-    };
-
-    return Material(
-      color: BusinessBrand.pastel(accent, strength: .16),
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.all(13),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: accent.withValues(alpha: .24)),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 45,
-                height: 45,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: .80),
-                  borderRadius: BorderRadius.circular(13),
-                ),
-                child: Icon(icon, color: accent),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w900,
-                        color: accent,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 10.5,
-                        height: 1.25,
-                        color: Color(0xFF667085),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(Icons.chevron_left_rounded, color: accent),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-
-  Widget _metric(String label, String value, IconData icon) => _metricCard(
-    label,
-    value,
-    icon,
-    const Color(0xFF143B68),
-    const Color(0xFFEAF2FB),
-  );
-
 
   Widget _orders() {
     final grouped = groupedOrders;
@@ -1097,9 +846,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 _ordersPulse('الجديدة', countFor('new'),
                   Icons.fiber_new_rounded, BusinessBrand.teal,
                   () => setState(() => orderFilter = 'new')),
-                _ordersPulse('قيد التنفيذ', countFor('processing'),
+                _ordersPulse('تجهيز', countFor('preparing'),
                   Icons.print_rounded, BusinessBrand.warning,
-                  () => setState(() => orderFilter = 'processing')),
+                  () => setState(() => orderFilter = 'preparing')),
                 _ordersPulse('الجاهزة', countFor('ready'),
                   Icons.inventory_2_rounded, const Color(0xFF397ACA),
                   () => setState(() => orderFilter = 'ready')),
@@ -1134,7 +883,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     child: Row(children: [
                       _orderFilterChip('الحالية', 'active', countFor('active')),
                       _orderFilterChip('جديد', 'new', countFor('new')),
-                      _orderFilterChip('قيد التنفيذ', 'processing', countFor('processing')),
+                      _orderFilterChip('تجهيز', 'preparing', countFor('preparing')),
+                      _orderFilterChip('بالطريق', 'delivering', countFor('delivering')),
                       _orderFilterChip('جاهز', 'ready', countFor('ready')),
                       _orderFilterChip('مكتمل', 'done', countFor('done')),
                       _orderFilterChip('ملغي', 'cancelled', countFor('cancelled')),
@@ -1393,7 +1143,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     final selected = orderFilter == value;
     final accent = switch (value) {
       'new' => const Color(0xFF18A957),
-      'processing' => const Color(0xFFFF8A00),
+      'processing' || 'preparing' => const Color(0xFFFF8A00),
+      'delivering' => const Color(0xFF7454A9),
       'ready' => const Color(0xFF0088FF),
       'done' => const Color(0xFF7C3AED),
       'cancelled' => const Color(0xFFE11D48),

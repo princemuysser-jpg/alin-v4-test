@@ -70,4 +70,15 @@ void main() {
     expect(result.map((x) => x['id']), ['recent']);
     expect(rows.first['id'], 'bad');
   });
+
+  test('preparing and delivering are separate stages', () {
+    final rows = [
+      order('1', 'assigned'), order('2', 'printing'),
+      order('3', 'picked_up'), order('4', 'out_for_delivery'),
+      order('5', 'ready'),
+    ];
+    expect(BusinessOrderList.select(rows, filter: 'preparing').length, 2);
+    expect(BusinessOrderList.select(rows, filter: 'delivering').length, 2);
+    expect(BusinessOrderList.select(rows, filter: 'processing').length, 4);
+  });
 }

@@ -1,4 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../core/business_dashboard_insights.dart';
 import '../models/business_account.dart';
 
 class BusinessRepository {
@@ -307,18 +308,34 @@ class BusinessRepository {
     return map;
   }
 
+  /// Reads every row in pages, so totals do not stop at the API row limit.
+  Future<List<Map<String, dynamic>>> _allRows(String table, String columns) async {
+    const pageSize = 1000;
+    final rows = <Map<String, dynamic>>[];
+    while (true) {
+      final raw = await client
+          .from(table)
+          .select(columns)
+          .order('id')
+          .range(rows.length, rows.length + pageSize - 1);
+      final page = (raw as List).cast<Map<String, dynamic>>();
+      rows.addAll(page);
+      if (page.length < pageSize) return rows;
+    }
+  }
+
   Future<Map<String, dynamic>> _adminSummary() async {
     final results = await Future.wait([
-      client.from('orders').select('id,status,total,platform_profit').limit(800),
-      client.from('accounts').select('id,role,status,deleted_at').limit(800),
+      _allRows('orders', 'id,status,total,delivery_fee,platform_profit'),
+      _allRows('accounts', 'id,role,status,deleted_at'),
     ]);
-    final orders = (results[0] as List).cast<Map<String, dynamic>>();
-    final accounts = (results[1] as List).cast<Map<String, dynamic>>();
+    final orders = results[0];
+    final accounts = results[1];
     final validAccounts = accounts.where((e) => e['deleted_at'] == null).toList();
     return {
       'orders': orders.length,
       'new_orders': orders.where((e) => ['new', 'pending', 'pending_admin', 'assigned'].contains('${e['status']}')).length,
-      'total_sales': orders.fold<num>(0, (sum, e) => sum + (num.tryParse('${e['total']}') ?? 0)),
+      'total_sales': BusinessDashboardInsights.deliveredSales(orders),
       'platform_profit': orders.fold<num>(0, (sum, e) => sum + (num.tryParse('${e['platform_profit']}') ?? 0)),
       'couriers': validAccounts.where((e) => ['courier', 'delegate'].contains('${e['role']}')).length,
       'libraries': validAccounts.where((e) => '${e['role']}' == 'library').length,

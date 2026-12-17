@@ -7,6 +7,11 @@ class BusinessOrderList {
     'assigned', 'accepted', 'processing', 'printing',
     'picked_up', 'out_for_delivery',
   };
+  static const preparingStatuses = {
+    'assigned', 'accepted', 'processing', 'printing',
+  };
+  static const deliveringStatuses = {'picked_up', 'out_for_delivery'};
+  static const deliveredStatuses = {'completed', 'delivered', 'done'};
   static const terminalStatuses = {
     'completed', 'delivered', 'done',
     'cancelled', 'canceled', 'rejected',
@@ -47,6 +52,8 @@ class BusinessOrderList {
       switch (filter) {
         'new' => anyStatus(order, newStatuses),
         'processing' => anyStatus(order, processingStatuses),
+        'preparing' => anyStatus(order, preparingStatuses),
+        'delivering' => anyStatus(order, deliveringStatuses),
         'ready' => anyStatus(order, {'ready'}),
         'done' => allStatus(order, {'completed', 'delivered', 'done'}),
         'cancelled' => allStatus(order, {'cancelled', 'canceled', 'rejected'}),
