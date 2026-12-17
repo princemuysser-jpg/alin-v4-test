@@ -121,8 +121,8 @@ class _AdminBrandingScreenState extends State<AdminBrandingScreen> {
 
   Color _color(String value, Color fallback) {
     final raw = value.trim().replaceFirst('#', '');
-    final parsed = int.tryParse('FF$raw', radix: 16);
-    return parsed == null ? fallback : Color(parsed);
+    if (!RegExp(r'^[0-9a-fA-F]{6}$').hasMatch(raw)) return fallback;
+    return Color(int.parse('FF$raw', radix: 16));
   }
 
   Future<String?> _pickAndUpload(String kind) async {

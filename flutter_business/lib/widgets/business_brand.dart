@@ -16,8 +16,9 @@ class BusinessBrand {
 
   static Color _hex(String? value, Color fallback) {
     final raw = (value ?? '').trim().replaceFirst('#', '');
-    final parsed = int.tryParse('FF$raw', radix: 16);
-    return parsed == null ? fallback : Color(parsed);
+    // An empty value would parse as 0x000000FF, a fully transparent color.
+    if (!RegExp(r'^[0-9a-fA-F]{6}$').hasMatch(raw)) return fallback;
+    return Color(int.parse('FF$raw', radix: 16));
   }
 
   static void configure(Map<String, String> settings) {
