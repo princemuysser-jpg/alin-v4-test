@@ -291,7 +291,12 @@ class AdminHomeView extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 10),
-          Flexible(child: _amount(value, color: color)),
+          Expanded(
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: _amount(value, color: color),
+            ),
+          ),
         ],
       ),
     );
@@ -530,6 +535,7 @@ class AdminHomeView extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
           FittedBox(
+            fit: BoxFit.scaleDown,
             child: Text(
               _thousands(value),
               style: TextStyle(
