@@ -295,22 +295,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   List<Map<String, dynamic>> get groupedOrders => groupOrders(orders);
 
-  String _cancellationReason(Map<String, dynamic> order) {
-    final grouped = '${order['_cancellation_reason'] ?? ''}'.trim();
-    if (grouped.isNotEmpty) return grouped;
-    final direct = '${order['cancellation_reason'] ?? ''}'.trim();
-    if (direct.isNotEmpty) return direct;
-    final items =
-        ((order['_items'] as List?) ?? const <dynamic>[])
-            .whereType<Map>()
-            .map((e) => Map<String, dynamic>.from(e));
-    for (final item in items) {
-      final reason = '${item['cancellation_reason'] ?? ''}'.trim();
-      if (reason.isNotEmpty) return reason;
-    }
-    return '';
-  }
-
   Widget build(BuildContext context) {
     if ((index == 2 || index == 3) &&
         !loading &&
@@ -920,35 +904,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       panelBuilder: _orderPanel,
     );
   }
-
-  Widget _orderInfoPill(IconData icon, String text) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-    decoration: BoxDecoration(
-      color: const Color(0xFFF8FAFC),
-      borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: const Color(0xFFEEF2F6)),
-    ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 14, color: const Color(0xFF667085)),
-        const SizedBox(width: 4),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 150),
-          child: Text(
-            text,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 10.8,
-              fontWeight: FontWeight.w700,
-              color: Color(0xFF475467),
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
 
   Future<void> _openOrderDetails(Map<String, dynamic> order) async {
     final items =
@@ -1935,3 +1890,4 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     'rejected' => 'مرفوض',
     _ => s,
   };
+}
