@@ -8,6 +8,7 @@ import 'favorites_screen.dart';
 import 'notifications_screen.dart';
 import 'store_screen.dart';
 import 'tracking_screen.dart';
+import '../core/alin_brand.dart';
 
 class HomeShell extends StatefulWidget {
   final Future<void> Function()? onStoreReady;
@@ -87,7 +88,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                         child: Row(
                           children: [
                             Image.asset(
-                              'assets/images/alin_icon.png',
+                              AlinBrand.icon,
                               width: roomy ? 50 : 42,
                               height: roomy ? 50 : 42,
                               fit: BoxFit.contain,

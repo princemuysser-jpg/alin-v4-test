@@ -6,6 +6,7 @@ import '../models/catalog.dart';
 import '../widgets/alin_network_image.dart';
 import '../widgets/product_card.dart';
 import 'details_screen.dart';
+import '../core/alin_brand.dart';
 
 class StoreScreen extends StatefulWidget {
   const StoreScreen({super.key});
@@ -765,7 +766,7 @@ class _BannerCarouselState extends State<_BannerCarousel> {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Image.asset(
-                            'assets/images/alin_icon.png',
+                            AlinBrand.icon,
                             width: roomy ? 70 : 54,
                             height: roomy ? 70 : 54,
                           ),

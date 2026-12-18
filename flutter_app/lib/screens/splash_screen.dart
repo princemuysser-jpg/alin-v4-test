@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../core/app_scope.dart';
 import '../core/alin_theme.dart';
 import 'home_shell.dart';
+import '../core/alin_brand.dart';
 
 class SplashScreen extends StatefulWidget {
   final Future<void> Function()? onStoreReady;
@@ -60,7 +61,7 @@ class _SplashScreenState extends State<SplashScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Image.asset('assets/images/alin_logo.png', width: tablet ? 360 : 260, fit: BoxFit.contain),
+                    Image.asset(AlinBrand.logo, width: tablet ? 360 : 260, fit: BoxFit.contain),
                     const SizedBox(height: 22),
                     Text(
                       'للملازم والقرطاسية والهدايا',

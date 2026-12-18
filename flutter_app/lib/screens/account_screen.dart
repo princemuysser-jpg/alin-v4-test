@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/app_scope.dart';
 import '../core/alin_theme.dart';
 import '../core/alin_config.dart';
+import '../core/alin_brand.dart';
 
 class AccountScreen extends StatefulWidget {
   const AccountScreen({super.key});
@@ -101,7 +102,7 @@ class _AccountScreenState extends State<AccountScreen> {
           children: [
             Row(
               children: [
-                Image.asset('assets/images/alin_icon.png', width: tablet ? 64 : 54, height: tablet ? 64 : 54),
+                Image.asset(AlinBrand.icon, width: tablet ? 64 : 54, height: tablet ? 64 : 54),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -504,7 +505,7 @@ class _AccountScreenState extends State<AccountScreen> {
             children: [
               Row(
                 children: [
-                  Image.asset('assets/images/alin_icon.png', width: 54, height: 54),
+                  Image.asset(AlinBrand.icon, width: 54, height: 54),
                   const SizedBox(width: 12),
                   Expanded(child: Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900))),
                 ],

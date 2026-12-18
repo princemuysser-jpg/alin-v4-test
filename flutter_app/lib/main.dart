@@ -17,6 +17,7 @@ import 'core/notification_navigation.dart';
 import 'data/alin_repository.dart';
 import 'screens/splash_screen.dart';
 import 'state/app_controller.dart';
+import 'core/alin_brand.dart';
 
 const FirebaseOptions _alinIOSFirebaseOptions = FirebaseOptions(
   apiKey: 'AIzaSyCaZ4S-1o2mPv2o-n0WbH9p23EWtG1EZ_Y',
@@ -153,7 +154,7 @@ class _AlinBootstrapAppState extends State<AlinBootstrapApp> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Image.asset(
-                      'assets/images/alin_logo.png',
+                      AlinBrand.logo,
                       width: 132,
                       fit: BoxFit.contain,
                     ),
