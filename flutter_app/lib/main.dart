@@ -208,10 +208,12 @@ class _AlinAppState extends State<AlinApp> {
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   late final NativeNotificationService _notifications;
   bool _storeReady = false;
+  String? _registeredStudentToken;
 
   @override
   void initState() {
     super.initState();
+    _registeredStudentToken = widget.controller.studentToken;
     widget.controller.addListener(_controllerChanged);
     _notifications = NativeNotificationService(
       client: widget.controller.repository.client,
@@ -236,6 +238,11 @@ class _AlinAppState extends State<AlinApp> {
   Future<void> _showNotificationPermissionPrimerFromStore() async {
     if (!mounted) return;
     if (await _notifications.notificationPermissionGranted()) return;
+    // Ask again at most once a week if the student chose «لاحقًا».
+    final store = widget.controller.store;
+    final lastAsked = store.readPushPromptAt();
+    if (lastAsked != null && DateTime.now().difference(lastAsked) < const Duration(days: 7)) return;
+    await store.writePushPromptAt(DateTime.now());
 
     final dialogContext = _navigatorKey.currentContext;
     if (dialogContext == null || !dialogContext.mounted) return;
@@ -291,6 +298,11 @@ class _AlinAppState extends State<AlinApp> {
   }
 
   void _controllerChanged() {
+    final token = widget.controller.studentToken;
+    if (token != _registeredStudentToken) {
+      _registeredStudentToken = token;
+      unawaited(_notifications.refreshRegistration());
+    }
     if (mounted) setState(() {});
   }
 

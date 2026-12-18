@@ -1,4 +1,5 @@
 import 'package:alin_flutter/core/arabic_search.dart';
+import 'package:alin_flutter/core/order_status.dart';
 import 'package:alin_flutter/models/catalog.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -43,5 +44,15 @@ void main() {
       },
     });
     expect(data.teacherNames, {'T1': 'مصطفى نعمت'});
+  });
+
+  test('order status and money read in Arabic', () {
+    expect(orderStatusLabel('accepted'), 'تم قبول الطلب');
+    expect(orderStatusLabel('OUT_FOR_DELIVERY'), 'بالطريق إليك');
+    expect(orderStatusLabel('delivered'), 'مكتمل');
+    expect(orderStatusLabel(''), 'جديد');
+    expect(formatIqd(4500), '4,500 د.ع');
+    expect(formatIqd('1250000.00'), '1,250,000 د.ع');
+    expect(formatIqd(null), '');
   });
 }

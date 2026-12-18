@@ -131,6 +131,13 @@ class NativeNotificationService {
     }
   }
 
+  /// Links this phone to the student who just signed in (or unlinks it after
+  /// sign-out), so order updates reach the right person.
+  Future<void> refreshRegistration() async {
+    if (!_supportsNativePush || !_started) return;
+    await _registerCurrentToken();
+  }
+
   Future<bool> _waitForApnsToken() async {
     if (!_isIOS) return true;
     for (var attempt = 0; attempt < 12; attempt++) {

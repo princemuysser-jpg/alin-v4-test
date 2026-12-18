@@ -13,6 +13,7 @@ class DeviceStore {
   static const _readNotificationsKey = 'alin_flutter_read_notifications_v1';
   static const _themeKey = 'alin_flutter_theme_v1';
   static const _languageKey = 'alin_flutter_language_v1';
+  static const _pushPromptKey = 'alin_flutter_push_prompt_v1';
 
   final SharedPreferences prefs;
   final FlutterSecureStorage secure;
@@ -91,6 +92,10 @@ class DeviceStore {
   }
   Future<void> writeLanguageCode(String value) =>
       prefs.setString(_languageKey, const {'ar', 'ku', 'en'}.contains(value) ? value : 'ar');
+
+  /// When the «فعّل الإشعارات» box was last shown, so it is not shown on every launch.
+  DateTime? readPushPromptAt() => DateTime.tryParse(prefs.getString(_pushPromptKey) ?? '');
+  Future<void> writePushPromptAt(DateTime value) => prefs.setString(_pushPromptKey, value.toIso8601String());
 
   Set<String> readReadNotifications() => _readStringSet(_readNotificationsKey);
   Future<void> writeReadNotifications(Set<String> value) =>

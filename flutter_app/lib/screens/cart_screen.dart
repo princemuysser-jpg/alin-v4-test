@@ -18,6 +18,23 @@ class _CartScreenState extends State<CartScreen> {
   bool quoteBusy = false;
   String? quoteError;
 
+  bool _pendingChecked = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // A code chosen from «العروض الخاصة» shows up here and is applied straight away.
+    if (_pendingChecked) return;
+    _pendingChecked = true;
+    final pending = AppScope.of(context).pendingCouponCode;
+    if (pending != null && pending.isNotEmpty && coupon.text.isEmpty) {
+      coupon.text = pending;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && AppScope.of(context).cart.isNotEmpty) applyCoupon();
+      });
+    }
+  }
+
   @override
   void dispose() {
     coupon.dispose();

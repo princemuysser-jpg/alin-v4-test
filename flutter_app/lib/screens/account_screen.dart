@@ -4,6 +4,7 @@ import '../core/app_scope.dart';
 import '../core/alin_theme.dart';
 import '../core/alin_config.dart';
 import '../core/alin_brand.dart';
+import '../core/order_status.dart';
 
 class AccountScreen extends StatefulWidget {
   const AccountScreen({super.key});
@@ -521,37 +522,70 @@ class _AccountScreenState extends State<AccountScreen> {
 
 }
 
-class StudentOrdersScreen extends StatelessWidget {
+class StudentOrdersScreen extends StatefulWidget {
   const StudentOrdersScreen({super.key});
 
   @override
+  State<StudentOrdersScreen> createState() => _StudentOrdersScreenState();
+}
+
+class _StudentOrdersScreenState extends State<StudentOrdersScreen> {
+  // Loaded once per visit, not again every time the app refreshes in the background.
+  Future<List<Map<String, dynamic>>>? _orders;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _orders ??= AppScope.of(context).loadStudentOrders();
+  }
+
+  Future<void> _reload() async {
+    final next = AppScope.of(context).loadStudentOrders();
+    setState(() => _orders = next);
+    await next.catchError((_) => <Map<String, dynamic>>[]);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final c = AppScope.of(context);
     return Scaffold(
       appBar: AppBar(title: const Text('طلباتي')),
       body: FutureBuilder<List<Map<String, dynamic>>>(
-        future: c.loadStudentOrders(),
+        future: _orders,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
-          if (snapshot.hasError) return Center(child: Padding(padding: const EdgeInsets.all(20), child: Text('${snapshot.error}'.replaceFirst('Exception: ', ''))));
+          if (snapshot.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text('${snapshot.error}'.replaceFirst('Exception: ', ''), textAlign: TextAlign.center),
+                  const SizedBox(height: 12),
+                  FilledButton.icon(onPressed: _reload, icon: const Icon(Icons.refresh_rounded), label: const Text('إعادة المحاولة')),
+                ]),
+              ),
+            );
+          }
           final rows = snapshot.data ?? [];
           if (rows.isEmpty) return const Center(child: Text('ما عندك طلبات سابقة حالياً'));
-          return ListView.separated(
-            padding: const EdgeInsets.all(16),
-            itemCount: rows.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 10),
-            itemBuilder: (_, index) {
-              final row = rows[index];
-              return Card(
-                child: ListTile(
-                  leading: const CircleAvatar(child: Icon(Icons.shopping_bag_outlined)),
-                  title: Text('${row['order_number'] ?? row['id'] ?? 'طلب'}', style: const TextStyle(fontWeight: FontWeight.w900)),
-                  subtitle: Text('${row['item_name'] ?? 'طلب'}\n${row['status'] ?? ''}'),
-                  isThreeLine: true,
-                  trailing: Text('${row['total'] ?? ''} د.ع', style: const TextStyle(fontWeight: FontWeight.w800, color: AlinTheme.navy)),
-                ),
-              );
-            },
+          return RefreshIndicator(
+            onRefresh: _reload,
+            child: ListView.separated(
+              padding: const EdgeInsets.all(16),
+              itemCount: rows.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 10),
+              itemBuilder: (_, index) {
+                final row = rows[index];
+                return Card(
+                  child: ListTile(
+                    leading: const CircleAvatar(child: Icon(Icons.shopping_bag_outlined)),
+                    title: Text('${row['order_number'] ?? row['id'] ?? 'طلب'}', style: const TextStyle(fontWeight: FontWeight.w900)),
+                    subtitle: Text('${row['item_name'] ?? 'طلب'}\n${orderStatusLabel('${row['status'] ?? ''}')}'),
+                    isThreeLine: true,
+                    trailing: Text(formatIqd(row['total']), style: const TextStyle(fontWeight: FontWeight.w800, color: AlinTheme.navy)),
+                  ),
+                );
+              },
+            ),
           );
         },
       ),
@@ -559,8 +593,24 @@ class StudentOrdersScreen extends StatelessWidget {
   }
 }
 
-class PersonalOffersScreen extends StatelessWidget {
+class PersonalOffersScreen extends StatefulWidget {
   const PersonalOffersScreen({super.key});
+
+  @override
+  State<PersonalOffersScreen> createState() => _PersonalOffersScreenState();
+}
+
+class _PersonalOffersScreenState extends State<PersonalOffersScreen> {
+  Future<List<Map<String, dynamic>>>? _offers;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final c = AppScope.of(context);
+    if (_offers == null && c.studentToken != null) {
+      _offers = c.repository.personalOffers(token: c.studentToken!, deviceId: c.store.deviceId());
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -570,7 +620,7 @@ class PersonalOffersScreen extends StatelessWidget {
       body: c.studentToken == null
           ? const Center(child: Text('سجل دخول أولاً'))
           : FutureBuilder<List<Map<String, dynamic>>>(
-              future: c.repository.personalOffers(token: c.studentToken!, deviceId: c.store.deviceId()),
+              future: _offers,
               builder: (context, snapshot) {
                 if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
                 final rows = snapshot.data ?? [];
