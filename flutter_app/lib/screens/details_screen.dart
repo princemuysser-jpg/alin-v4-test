@@ -327,7 +327,7 @@ class _DetailsScreenState extends State<DetailsScreen> {
                 CircleAvatar(
                   radius: 15,
                   backgroundColor: AlinTheme.blue,
-                  child: Text(teacher.characters.first, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+                  child: Text(teacher.replaceFirst(RegExp(r'^(أ\.|ا\.|استاذ|أستاذ|الأستاذ|الاستاذ)\s*'), '').trim().characters.firstOrNull ?? 'م', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
                 ),
                 const SizedBox(width: 8),
                 Expanded(child: Text(AlinIcons.teacherTitle(teacher), style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700))),

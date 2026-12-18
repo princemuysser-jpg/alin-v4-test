@@ -88,8 +88,8 @@ class _AdminStoreManagementScreenState
       ]);
       if (!mounted) return;
       setState(() {
-        products = (values[0] as List).cast<Map<String, dynamic>>();
-        categories = (values[1] as List).cast<Map<String, dynamic>>();
+        products = values[0].cast<Map<String, dynamic>>();
+        categories = values[1].cast<Map<String, dynamic>>();
         subcategories = (values[2] as List).cast<Map<String, dynamic>>();
         banners = (values[3] as List).cast<Map<String, dynamic>>();
       });
