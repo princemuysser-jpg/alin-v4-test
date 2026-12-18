@@ -57,7 +57,7 @@ class CourierFlow {
     'accepted' => 'مقبول',
     'ready' => 'جاهز بالمكتبة',
     'processing' || 'printing' => 'قيد التجهيز',
-    'picked_up' => 'مستلم منك',
+    'picked_up' => 'استلمته',
     'out_for_delivery' || 'out_delivery' => 'بالطريق',
     'completed' || 'delivered' => 'مسلّم',
     'cancelled' || 'canceled' => 'ملغي',

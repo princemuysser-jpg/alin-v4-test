@@ -1,9 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../core/business_format.dart';
+import '../core/library_flow.dart';
+import '../data/business_finance_repository.dart';
 import '../data/business_repository.dart';
 import '../data/library_print_repository.dart';
 import '../models/business_account.dart';
+import '../widgets/admin_ui.dart';
+import '../widgets/business_brand.dart';
 import '../widgets/business_role_navigation.dart';
+import '../widgets/library_order_card.dart';
 import '../widgets/alin_receipt_template.dart';
 import 'library_booklet_preview_screen.dart';
 
@@ -27,6 +34,9 @@ class _LibraryDashboardScreenState extends State<LibraryDashboardScreen> {
   List<Map<String, dynamic>> orders = [];
   List<Map<String, dynamic>> settlements = [];
   Map<String, dynamic> profile = {};
+
+  /// Official balance, or null when it could not be read.
+  Map<String, dynamic>? finance;
   bool loading = true;
   String? error;
   String filter = 'work';
@@ -55,7 +65,7 @@ class _LibraryDashboardScreenState extends State<LibraryDashboardScreen> {
   }
 
   num number(dynamic value) => num.tryParse('$value') ?? 0;
-  String money(dynamic value) => '${number(value).round()} د.ع';
+  String money(dynamic value) => BusinessFormat.money(value);
 
   Future<void> load() async {
     setState(() {
@@ -68,8 +78,18 @@ class _LibraryDashboardScreenState extends State<LibraryDashboardScreen> {
         widget.repository.libraryProfile(widget.account.id),
         widget.repository.librarySettlements(widget.account.id),
       ]);
+      Map<String, dynamic>? summary;
+      try {
+        summary = await widget.repository.financePartySummaryV2(
+          role: isPrinter ? 'printer' : 'library',
+          partyId: widget.account.id,
+        );
+      } catch (_) {
+        // Orders stay usable even if the balance cannot be read.
+      }
       if (!mounted) return;
       setState(() {
+        finance = summary;
         orders = values[0] as List<Map<String, dynamic>>;
         profile = values[1] as Map<String, dynamic>;
         settlements = values[2] as List<Map<String, dynamic>>;
@@ -98,15 +118,6 @@ class _LibraryDashboardScreenState extends State<LibraryDashboardScreen> {
         .toList();
   }
 
-  String statusLabel(String status) => switch (status) {
-    'new' || 'pending' || 'pending_admin' || 'accepted' => 'جديد',
-    'processing' || 'printing' => 'قيد التجهيز',
-    'ready' => 'جاهز',
-    'completed' || 'delivered' => 'مسلّم',
-    'cancelled' => 'ملغي',
-    'rejected' => 'مرفوض',
-    _ => status,
-  };
 
   Future<void> setOpen(bool value) async {
     try {
@@ -266,19 +277,21 @@ class _LibraryDashboardScreenState extends State<LibraryDashboardScreen> {
         profile['is_open'] != false &&
         '${profile['open_status'] ?? 'open'}' != 'closed';
     final preparing = orders
-        .where(
-          (o) => [
-            'new',
-            'pending',
-            'pending_admin',
-            'accepted',
-            'processing',
-            'printing',
-          ].contains('${o['status']}'),
-        )
+        .where((o) => !isClosed(o) && '${o['status']}' != 'ready')
         .length;
     final ready = orders.where((o) => '${o['status']}' == 'ready').length;
-    final completed = orders.where(isDone).length;
+    final newCount = orders.where((o) => LibraryFlow.stage(o) == 0).length;
+    final preparingOnly = orders.where((o) => LibraryFlow.stage(o) == 1).length;
+    final today = DateTime.now();
+    final deliveredToday = orders.where((o) {
+      if (!isDone(o)) return false;
+      final raw = o['delivered_at'] ?? o['completed_at'] ?? o['updated_at'];
+      final d = DateTime.tryParse('${raw ?? ''}')?.toLocal();
+      return d != null &&
+          d.year == today.year &&
+          d.month == today.month &&
+          d.day == today.day;
+    }).length;
     final profit = orders
         .where(isDone)
         .fold<num>(0, (sum, o) => sum + number(o['library_profit']));
@@ -344,141 +357,36 @@ class _LibraryDashboardScreenState extends State<LibraryDashboardScreen> {
                 96,
               ),
               children: [
-                Container(
-                  padding: EdgeInsets.all(desktop ? 24 : 18),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF143B68), Color(0xFF255B91)],
-                    ),
-                    borderRadius: BorderRadius.circular(desktop ? 26 : 22),
-                  ),
-                  child: Wrap(
-                    spacing: 16,
-                    runSpacing: 12,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    alignment: WrapAlignment.spaceBetween,
-                    children: [
-                      SizedBox(
-                        width: desktop ? 760 : null,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'مرحباً ${widget.account.name}',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w900,
-                                fontSize: desktop ? 24 : 20,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              '${profile['area'] ?? widget.account.area}${('${profile['landmark'] ?? widget.account.landmark}').trim().isEmpty ? '' : ' — ${profile['landmark'] ?? widget.account.landmark}'}',
-                              style: const TextStyle(color: Colors.white70),
-                            ),
-                            const SizedBox(height: 5),
-                            const Text(
-                              'طلبات الطباعة والتجهيز والتسليم والحسابات بمكان واحد',
-                              style: TextStyle(
-                                color: Colors.white70,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: .12),
-                          borderRadius: BorderRadius.circular(18),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              isOpen ? 'مفتوح' : 'مغلق',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w900,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Switch(value: isOpen, onChanged: setOpen),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
-                LayoutBuilder(
-                  builder: (context, c) {
-                    final columns = c.maxWidth >= 1000
-                        ? 5
-                        : c.maxWidth >= 620
-                        ? 3
-                        : 2;
-                    final gap = 8.0;
-                    final cardWidth =
-                        (c.maxWidth - gap * (columns - 1)) / columns;
-                    final cards = [
-                      _Metric(
-                        label: 'للتجهيز',
-                        value: '$preparing',
-                        icon: Icons.print_rounded,
-                      ),
-                      _Metric(
-                        label: 'جاهز',
-                        value: '$ready',
-                        icon: Icons.inventory_2_rounded,
-                      ),
-                      _Metric(
-                        label: 'مسلّم',
-                        value: '$completed',
-                        icon: Icons.check_circle_rounded,
-                      ),
-                      _Metric(
-                        label: profitLabel,
-                        value: money(profit),
-                        icon: Icons.payments_rounded,
-                      ),
-                      _Metric(
-                        label: 'تسويات مسجلة',
-                        value: money(settled),
-                        icon: Icons.account_balance_wallet_rounded,
-                      ),
-                    ];
-                    return Wrap(
-                      spacing: gap,
-                      runSpacing: gap,
-                      children: cards
-                          .map(
-                            (card) => SizedBox(width: cardWidth, child: card),
-                          )
-                          .toList(),
-                    );
-                  },
+                _summary(
+                  isOpen: isOpen,
+                  newCount: newCount,
+                  preparing: preparingOnly,
+                  ready: ready,
+                  deliveredToday: deliveredToday,
+                  profit: profit,
+                  settled: settled,
+                  wide: desktop,
                 ),
                 const SizedBox(height: 14),
-                Align(
-                  alignment: desktop ? Alignment.centerRight : Alignment.center,
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: SegmentedButton<String>(
-                      segments: const [
-                        ButtonSegment(value: 'work', label: Text('للتجهيز')),
-                        ButtonSegment(value: 'ready', label: Text('جاهز')),
-                        ButtonSegment(value: 'completed', label: Text('مسلّم')),
-                        ButtonSegment(value: 'all', label: Text('الكل')),
-                      ],
-                      selected: {filter},
-                      onSelectionChanged: (value) =>
-                          setState(() => filter = value.first),
-                    ),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (final f in [
+                        ('work', 'للتجهيز ($preparing)'),
+                        ('ready', 'جاهز ($ready)'),
+                        ('completed', 'مسلّم'),
+                        ('all', 'الكل'),
+                      ])
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(end: 6),
+                          child: ChoiceChip(
+                            label: Text(f.$2),
+                            selected: filter == f.$1,
+                            onSelected: (_) => setState(() => filter = f.$1),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -536,7 +444,9 @@ class _LibraryDashboardScreenState extends State<LibraryDashboardScreen> {
                             ),
                             title: Text('${s['receipt_number'] ?? s['id']}'),
                             subtitle: Text(
-                              '${s['payment_method'] ?? '—'} • ${s['status'] ?? '—'}',
+                              '${s['payment_method'] == 'transfer' ? 'تحويل' : 'نقدي'} • '
+                              '${'${s['status']}' == 'reversed' ? 'ملغي' : 'مسجّل'} • '
+                              '${'${s['created_at'] ?? ''}'.length >= 10 ? '${s['created_at']}'.substring(0, 10) : ''}',
                             ),
                             trailing: Text(
                               money(s['amount']),
@@ -561,233 +471,224 @@ class _LibraryDashboardScreenState extends State<LibraryDashboardScreen> {
     );
   }
 
-  Widget orderCard(Map<String, dynamic> order) {
-    final status = '${order['status'] ?? 'new'}';
-    final id = '${order['id']}';
-    final busy = busyOrders.contains(id);
-    final booklet = '${order['kind']}' == 'booklet';
-    final previewAllowed =
-        booklet && ['processing', 'printing', 'ready'].contains(status);
+  Future<void> _runStep(Map<String, dynamic> order, LibraryStep step) async {
+    if (step.finishes) {
+      final paid = '${order['payment_status']}' == 'paid';
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('تأكيد التسليم'),
+          content: Text(
+            paid
+                ? 'سلّمت ${order['title'] ?? 'الطلب'} للطالب ${order['student_name'] ?? ''}؟'
+                : 'سلّمت ${order['title'] ?? 'الطلب'} للطالب ${order['student_name'] ?? ''} '
+                      'واستلمت منه ${money(order['total'])}؟',
+            style: const TextStyle(height: 1.6),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('لا، بعد'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('نعم، سلّمته'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true) return;
+    }
+    await transition(order, step.nextStatus);
+  }
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+  Future<void> _call(String phone) async {
+    final clean = phone.replaceAll(RegExp(r'[^0-9+]'), '');
+    if (clean.isEmpty) return;
+    await launchUrl(Uri.parse('tel:$clean'));
+  }
+
+  Widget _summary({
+    required bool isOpen,
+    required int newCount,
+    required int preparing,
+    required int ready,
+    required int deliveredToday,
+    required num profit,
+    required num settled,
+    required bool wide,
+  }) {
+    final owed = finance == null
+        ? null
+        : number(finance!['remaining'] ?? finance!['debt_total']);
+    Widget count(String label, int value, Color color, String target) =>
+        AdminUi.stat(
+          label: label,
+          hint: '',
+          accent: color,
+          onTap: () => setState(() => filter = target),
+          value: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(
+              BusinessFormat.grouped(value),
+              style: const TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.w800,
+                color: BusinessBrand.ink,
+              ),
+            ),
+          ),
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
           children: [
-            Row(
+            Expanded(
+              child: Text(
+                'هلا ${widget.account.name}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: wide ? 26 : 22,
+                  fontWeight: FontWeight.w800,
+                  color: BusinessBrand.ink,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        AdminUi.panel(
+          child: SwitchListTile(
+            value: isOpen,
+            onChanged: setOpen,
+            title: Text(
+              isOpen ? '$placeLabel مفتوحة' : '$placeLabel مسدودة',
+              style: const TextStyle(fontWeight: FontWeight.w800),
+            ),
+            subtitle: Text(
+              isOpen
+                  ? 'تستقبل طلبات جديدة'
+                  : 'ما تنرسل إلها طلبات جديدة لحد ما تفتحها',
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        AdminUi.stats(
+          [
+            count('جديدة', newCount, AdminUi.amber, 'work'),
+            count('قيد التجهيز', preparing, AdminUi.blue, 'work'),
+            count('جاهزة', ready, BusinessBrand.teal, 'ready'),
+            count('سلّمت اليوم', deliveredToday, BusinessBrand.muted, 'completed'),
+          ],
+          wide: true,
+          compact: true,
+        ),
+        const SizedBox(height: 12),
+        AdminUi.panel(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+            child: Row(
               children: [
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '${order['order_number'] ?? id}',
-                        style: const TextStyle(fontWeight: FontWeight.w900),
+                        profitLabel,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
-                      const SizedBox(height: 3),
-                      Text(
-                        '${order['title'] ?? 'طلب طباعة'}',
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
+                      AdminUi.amount(profit, size: 21, color: AdminUi.tealText),
+                      const Text(
+                        'من الطلبات المسلّمة',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: BusinessBrand.muted,
                         ),
                       ),
                     ],
                   ),
                 ),
-                Chip(label: Text(statusLabel(status))),
+                Container(
+                  width: 1,
+                  height: 54,
+                  margin: const EdgeInsets.symmetric(horizontal: 12),
+                  color: BusinessBrand.border,
+                ),
+                Expanded(
+                  child: owed == null
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'سلّمت للإدارة',
+                              style: TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                            AdminUi.amount(settled, size: 21),
+                            const Text(
+                              'مجموع السندات',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: BusinessBrand.muted,
+                              ),
+                            ),
+                          ],
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'بذمتك للإدارة',
+                              style: TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                            AdminUi.amount(
+                              owed,
+                              size: 21,
+                              color: AdminUi.redText,
+                            ),
+                            const Text(
+                              'فلوس استلمتها وبعدك ما سلمتها',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: BusinessBrand.muted,
+                              ),
+                            ),
+                          ],
+                        ),
+                ),
               ],
             ),
-            const Divider(),
-            _line(
-              Icons.person_outline,
-              'الطالب',
-              '${order['student_name'] ?? '—'}',
-            ),
-            _line(
-              Icons.phone_outlined,
-              'الهاتف',
-              '${order['student_phone'] ?? '—'}',
-            ),
-            _line(Icons.inventory_2_outlined, 'العدد', '${order['qty'] ?? 1}'),
-            _line(Icons.payments_outlined, 'الإجمالي', money(order['total'])),
-            _line(
-              Icons.account_balance_wallet_outlined,
-              isPrinter ? 'ربح المطبعة من الملزمة' : 'ربح المكتبة',
-              money(order['library_profit']),
-            ),
-            if ('${order['notes'] ?? ''}'.trim().isNotEmpty)
-              _line(
-                Icons.note_alt_outlined,
-                'ملاحظة الطالب',
-                '${order['notes']}',
-              ),
-            if ('${order['library_note'] ?? ''}'.trim().isNotEmpty)
-              _line(
-                Icons.sticky_note_2_outlined,
-                noteLabel,
-                '${order['library_note']}',
-              ),
-            const SizedBox(height: 10),
-            if (!isClosed(order))
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: busy ? null : () => saveLibraryNote(order),
-                    icon: const Icon(Icons.sticky_note_2_outlined),
-                    label: Text(noteLabel),
-                  ),
-                  if (booklet)
-                    FilledButton.tonalIcon(
-                      onPressed: busy || !previewAllowed
-                          ? null
-                          : () => openBookletPreview(order),
-                      icon: const Icon(Icons.picture_as_pdf_rounded),
-                      label: Text(
-                        previewAllowed
-                            ? 'معاينة / طباعة'
-                            : 'ابدأ التجهيز أولاً',
-                      ),
-                    ),
-                ],
-              ),
-            const SizedBox(height: 10),
-            if (busy) const LinearProgressIndicator(),
-            if (!busy) _actions(order, status),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _actions(Map<String, dynamic> order, String status) {
-    if (['new', 'pending', 'pending_admin', 'accepted'].contains(status)) {
-      return Row(
-        children: [
-          Expanded(
-            child: FilledButton.icon(
-              onPressed: () => transition(order, 'processing'),
-              icon: const Icon(Icons.print_rounded),
-              label: const Text('بدء التجهيز'),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: OutlinedButton.icon(
-              onPressed: () => cancel(order),
-              icon: const Icon(Icons.close),
-              label: const Text('إلغاء'),
-            ),
-          ),
-        ],
-      );
-    }
-    if (['processing', 'printing'].contains(status)) {
-      return Row(
-        children: [
-          Expanded(
-            child: FilledButton.icon(
-              onPressed: () => transition(order, 'ready'),
-              icon: const Icon(Icons.inventory_2_rounded),
-              label: const Text('جاهز'),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: OutlinedButton.icon(
-              onPressed: () => cancel(order),
-              icon: const Icon(Icons.close),
-              label: const Text('إلغاء'),
-            ),
-          ),
-        ],
-      );
-    }
-    if (status == 'ready') {
-      return Row(
-        children: [
-          Expanded(
-            child: FilledButton.icon(
-              onPressed: () => transition(order, 'completed'),
-              icon: const Icon(Icons.check_circle_rounded),
-              label: const Text('تم التسليم'),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: OutlinedButton.icon(
-              onPressed: () => cancel(order),
-              icon: const Icon(Icons.close),
-              label: const Text('إلغاء'),
-            ),
-          ),
-        ],
-      );
-    }
-    return const SizedBox.shrink();
-  }
-
-  Widget _line(IconData icon, String label, String value) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 4),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, size: 19, color: const Color(0xFF49647E)),
-        const SizedBox(width: 8),
-        SizedBox(
-          width: 105,
-          child: Text(label, style: const TextStyle(color: Color(0xFF667085))),
-        ),
-        Expanded(
-          child: Text(
-            value,
-            style: const TextStyle(fontWeight: FontWeight.w700),
           ),
         ),
+        const SizedBox(height: 14),
       ],
-    ),
-  );
-}
+    );
+  }
 
-class _Metric extends StatelessWidget {
-  final String label;
-  final String value;
-  final IconData icon;
-  const _Metric({required this.label, required this.value, required this.icon});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      constraints: const BoxConstraints(minHeight: 112),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE3EAF1)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, color: const Color(0xFF143B68)),
-          const Spacer(),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17),
-          ),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 12, color: Color(0xFF667085)),
-          ),
-        ],
+  Widget orderCard(Map<String, dynamic> order) {
+    final id = '${order['id']}';
+    final status = '${order['status']}';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: LibraryOrderCard(
+        key: ValueKey(id),
+        order: order,
+        busy: busyOrders.contains(id),
+        profitLabel: isPrinter ? 'ربح المطبعة' : 'ربحك',
+        noteLabel: noteLabel,
+        canPreview: '${order['kind']}' == 'booklet' &&
+            const ['processing', 'printing', 'ready'].contains(status),
+        onStep: (step) => _runStep(order, step),
+        onCancel: () => cancel(order),
+        onNote: () => saveLibraryNote(order),
+        onPreview: () => openBookletPreview(order),
+        onCall: () => _call('${order['student_phone'] ?? ''}'),
       ),
     );
   }
+
 }
