@@ -14,6 +14,7 @@ class CartScreen extends StatefulWidget {
 class _CartScreenState extends State<CartScreen> {
   final coupon = TextEditingController();
   Map<String, dynamic>? quote;
+  String? quoteSignature;
   bool quoteBusy = false;
   String? quoteError;
 
@@ -43,7 +44,10 @@ class _CartScreenState extends State<CartScreen> {
     try {
       final result = await c.quoteCart(couponCode: code);
       if (!mounted) return;
-      setState(() => quote = result);
+      setState(() {
+        quote = result;
+        quoteSignature = c.cartSignature;
+      });
       c.useCoupon(code);
     } catch (e) {
       if (!mounted) return;
@@ -72,6 +76,15 @@ class _CartScreenState extends State<CartScreen> {
   Widget build(BuildContext context) {
     final c = AppScope.of(context);
     final tablet = MediaQuery.sizeOf(context).shortestSide >= 600;
+    // The cart changed after the code was applied: work the discount out again.
+    if (quote != null && quoteSignature != c.cartSignature) {
+      quote = null;
+      if (c.cart.isNotEmpty && coupon.text.trim().isNotEmpty && !quoteBusy) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && !quoteBusy) applyCoupon();
+        });
+      }
+    }
     final subtotal = quote == null ? c.cartTotal : _num(quote!['subtotal']);
     final discount = quote == null ? 0 : _num(quote!['discount']);
     final afterDiscount = quote == null ? c.cartTotal : _num(quote!['total']);
@@ -123,7 +136,16 @@ class _CartScreenState extends State<CartScreen> {
                                   const SizedBox(width: 8),
                                   Column(
                                     children: [
-                                      IconButton(onPressed: () => c.setCartQty(index, line.qty + 1), icon: const Icon(Icons.add_circle_outline)),
+                                      IconButton(
+                                        onPressed: () async {
+                                          final messenger = ScaffoldMessenger.of(context);
+                                          final ok = await c.setCartQty(index, line.qty + 1);
+                                          if (!ok) {
+                                            messenger.showSnackBar(const SnackBar(content: Text('وصلت لأكثر كمية متوفرة من هذا المنتج')));
+                                          }
+                                        },
+                                        icon: const Icon(Icons.add_circle_outline),
+                                      ),
                                       Text('${line.qty}', style: const TextStyle(fontWeight: FontWeight.w900)),
                                       IconButton(onPressed: () => c.setCartQty(index, line.qty - 1), icon: Icon(line.qty == 1 ? Icons.delete_outline : Icons.remove_circle_outline, color: line.qty == 1 ? Colors.red : null)),
                                     ],

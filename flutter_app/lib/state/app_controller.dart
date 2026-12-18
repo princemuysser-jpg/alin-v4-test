@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/foundation.dart';
+import '../core/arabic_search.dart';
 import '../core/device_store.dart';
 import '../data/alin_repository.dart';
 import '../models/catalog.dart';
@@ -36,6 +38,12 @@ class AppController extends ChangeNotifier {
   Timer? _activityTimer;
   Timer? _notificationTimer;
 
+  /// False while the app is in the background, so it stops downloading.
+  bool appActive = true;
+
+  String? _orderKeySignature;
+  String? _orderKey;
+
   Future<void> initialize() async {
     try {
       try {
@@ -56,9 +64,13 @@ class AppController extends ChangeNotifier {
       loading = false;
       notifyListeners();
       _activityTimer?.cancel();
-      _activityTimer = Timer.periodic(const Duration(minutes: 5), (_) => touchStudent());
+      _activityTimer = Timer.periodic(const Duration(minutes: 5), (_) {
+        if (appActive) touchStudent();
+      });
       _notificationTimer?.cancel();
-      _notificationTimer = Timer.periodic(const Duration(seconds: 45), (_) => refreshNotifications());
+      _notificationTimer = Timer.periodic(const Duration(minutes: 3), (_) {
+        if (appActive) refreshNotifications();
+      });
     }
   }
 
@@ -87,7 +99,11 @@ class AppController extends ChangeNotifier {
     try {
       error = null;
       bootstrap = await repository.loadBootstrap();
-      _restoreCartFromDisk();
+      if (cart.isEmpty) {
+        _restoreCartFromDisk();
+      } else {
+        await _syncCartWithCatalog();
+      }
       lastNotificationRefresh = DateTime.now();
       lastCatalogRefresh = DateTime.now();
     } catch (e) {
@@ -112,6 +128,7 @@ class AppController extends ChangeNotifier {
           reviews: bootstrap!.reviews,
           libraries: bootstrap!.libraries,
           deliveryAreas: bootstrap!.deliveryAreas,
+          teacherNames: bootstrap!.teacherNames,
         );
       }
       lastNotificationRefresh = DateTime.now();
@@ -181,12 +198,20 @@ class AppController extends ChangeNotifier {
         rows = rows.where((e) => e.subcategoryId == selectedSubcategoryId).toList();
       }
     }
-    final q = search.trim().toLowerCase();
+    final q = normalizeArabicSearch(search);
     if (q.isNotEmpty) {
+      final teachers = bootstrap?.teacherNames ?? const <String, String>{};
       rows = rows.where((e) {
-        return e.title.toLowerCase().contains(q) ||
-            e.subtitle.toLowerCase().contains(q) ||
-            e.description.toLowerCase().contains(q);
+        final text = normalizeArabicSearch([
+          e.title,
+          e.subtitle,
+          e.subject,
+          e.grade,
+          e.category,
+          teachers[e.teacherId] ?? '',
+          e.description,
+        ].join(' '));
+        return q.split(' ').every(text.contains);
       }).toList();
     } else {
       rows = rows.toList();
@@ -322,6 +347,35 @@ class AppController extends ChangeNotifier {
     }
   }
 
+  /// Most of this line the store can sell (stock and the 50 per line limit).
+  int maxQtyFor(StoreItem item, String purchaseType, VariantModel? variant) =>
+      cartLineLimit(item, purchaseType, variant);
+
+  /// Items in the cart follow the latest prices and stock after a refresh.
+  Future<void> _syncCartWithCatalog() async {
+    final items = bootstrap?.items ?? const <StoreItem>[];
+    final next = <CartItem>[];
+    for (final line in cart) {
+      final item = items.where((e) => e.id == line.item.id && e.kind == line.item.kind).firstOrNull;
+      if (item == null) continue;
+      VariantModel? variant;
+      if (line.variant != null) {
+        variant = item.variants.where((v) => v.id == line.variant!.id).firstOrNull;
+        if (variant == null) continue;
+      }
+      final limit = maxQtyFor(item, line.purchaseType, variant);
+      if (limit <= 0) continue;
+      next.add(CartItem(item: item, qty: min(line.qty, limit), purchaseType: line.purchaseType, variant: variant));
+    }
+    cart
+      ..clear()
+      ..addAll(next);
+    await _saveCart();
+  }
+
+  /// Changes whenever the cart contents change; used to drop an old discount.
+  String get cartSignature => cart.map((e) => '${e.item.kind}:${e.item.id}:${e.variant?.id ?? ''}:${e.purchaseType}:${e.qty}').join('|');
+
   Future<void> _saveCart() => store.writeCart(cart.map((e) => e.toLocalMap()).toList());
 
   Future<void> addToCart(StoreItem item, {String purchaseType = 'unit', VariantModel? variant}) async {
@@ -331,8 +385,12 @@ class AppController extends ChangeNotifier {
         e.item.kind == item.kind &&
         e.purchaseType == purchaseType &&
         e.variant?.id == variant?.id);
+    final limit = maxQtyFor(item, purchaseType, variant);
+    final current = index >= 0 ? cart[index].qty : 0;
+    if (limit <= 0) throw Exception('هذا المنتج نفد من المخزون');
+    if (current + 1 > limit) throw Exception('الكمية المتوفرة $limit فقط');
     if (index >= 0) {
-      cart[index] = cart[index].copyWith(qty: cart[index].qty + 1);
+      cart[index] = cart[index].copyWith(qty: current + 1);
     } else {
       cart.add(CartItem(item: item, purchaseType: purchaseType, variant: variant));
     }
@@ -340,15 +398,21 @@ class AppController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> setCartQty(int index, int qty) async {
-    if (index < 0 || index >= cart.length) return;
+  /// Returns false when the wanted amount is more than the store has.
+  Future<bool> setCartQty(int index, int qty) async {
+    if (index < 0 || index >= cart.length) return true;
+    var allowed = true;
     if (qty <= 0) {
       cart.removeAt(index);
     } else {
-      cart[index] = cart[index].copyWith(qty: min(50, qty));
+      final line = cart[index];
+      final limit = max(1, maxQtyFor(line.item, line.purchaseType, line.variant));
+      allowed = qty <= limit;
+      cart[index] = line.copyWith(qty: min(limit, qty));
     }
     await _saveCart();
     notifyListeners();
+    return allowed;
   }
 
   Future<void> clearCart() async {
@@ -446,7 +510,9 @@ class AppController extends ChangeNotifier {
     pendingCouponCode = null;
     favorites.clear();
     readNotifications.clear();
+    cart.clear();
     await Future.wait([
+      _saveCart(),
       store.writeStudentSession(null),
       store.writeFavorites(favorites),
       store.writeReadNotifications(readNotifications),
@@ -477,7 +543,21 @@ class AppController extends ChangeNotifier {
     String? couponCode,
   }) async {
     if (cart.isEmpty) throw Exception('السلة فارغة');
-    final requestKey = _requestKey();
+    // Same order sent again (e.g. after a timeout) keeps the same key, so the
+    // server returns the first order instead of creating a duplicate.
+    final signature = jsonEncode({
+      'cart': cartSignature,
+      'name': (student?.name ?? name).trim(),
+      'phone': (student?.phone ?? phone).trim(),
+      'notes': notes.trim(),
+      'fulfillment': fulfillment,
+      'coupon': (couponCode ?? '').trim().toLowerCase(),
+    });
+    if (_orderKey == null || _orderKeySignature != signature) {
+      _orderKey = _requestKey();
+      _orderKeySignature = signature;
+    }
+    final requestKey = _orderKey!;
     final result = await repository.createOrder(
       cart: cart,
       name: student?.name ?? name,
@@ -490,6 +570,8 @@ class AppController extends ChangeNotifier {
       studentToken: studentToken,
       studentDevice: studentToken == null ? null : store.deviceId(),
     );
+    _orderKey = null;
+    _orderKeySignature = null;
     await touchStudent();
     return result;
   }

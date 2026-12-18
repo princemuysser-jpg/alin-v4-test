@@ -1,0 +1,47 @@
+import 'package:alin_flutter/core/arabic_search.dart';
+import 'package:alin_flutter/models/catalog.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+StoreItem _product({int stock = 3, int packSize = 0, num? packPrice}) => StoreItem.product({
+      'id': 'P1',
+      'name': 'دفتر',
+      'type': 'stationery',
+      'category': 'قرطاسية',
+      'price': 1000,
+      'stock': stock,
+      'pack_size': packSize,
+      'pack_price': packPrice,
+    }, const []);
+
+void main() {
+  test('Arabic search ignores spelling differences', () {
+    expect(normalizeArabicSearch('ملزمه'), normalizeArabicSearch('ملزمة'));
+    expect(normalizeArabicSearch('أسعار'), normalizeArabicSearch('اسعار'));
+    expect(normalizeArabicSearch('مصطفى'), normalizeArabicSearch('مصطفي'));
+    expect(normalizeArabicSearch('الرِّياضيات'), 'الرياضيات');
+    expect(normalizeArabicSearch('  الصف   ٣ '), 'الصف 3');
+  });
+
+  test('cart line never goes over stock', () {
+    expect(cartLineLimit(_product(stock: 3), 'unit', null), 3);
+    expect(cartLineLimit(_product(stock: 0), 'unit', null), 0);
+    expect(cartLineLimit(_product(stock: 500), 'unit', null), 50);
+    expect(cartLineLimit(_product(stock: 25, packSize: 10, packPrice: 9000), 'pack', null), 2);
+    final variant = VariantModel.fromMap({'id': 'V1', 'product_id': 'P1', 'name': 'أزرق', 'stock': 1});
+    expect(cartLineLimit(_product(stock: 9), 'unit', variant), 1);
+    final booklet = StoreItem.booklet({'id': 'B1', 'title': 'ملزمة', 'price': 5000});
+    expect(cartLineLimit(booklet, 'unit', null), 50);
+  });
+
+  test('teacher names come from the store data', () {
+    final data = BootstrapData.fromMap({
+      'accounts': {
+        'teachers': [
+          {'id': 'T1', 'name': 'مصطفى نعمت'},
+          {'id': '', 'name': 'بدون رقم'},
+        ],
+      },
+    });
+    expect(data.teacherNames, {'T1': 'مصطفى نعمت'});
+  });
+}

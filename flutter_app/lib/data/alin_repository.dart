@@ -34,6 +34,11 @@ class AlinRepository {
       if (message.contains('بيانات الطالب غير صحيحة')) {
         return 'بيانات الطالب غير صحيحة.';
       }
+      // Server messages written in Arabic (wrong coupon, out of stock...) are
+      // meant for the customer, so show them as they are.
+      if (message.isNotEmpty && message.length <= 220 && RegExp('[\u0600-\u06FF]').hasMatch(message)) {
+        return message;
+      }
       return fallback;
     }
     if (error is TimeoutException) {

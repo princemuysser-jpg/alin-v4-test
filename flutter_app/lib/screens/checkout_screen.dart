@@ -30,6 +30,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   bool locationBusy = false;
   String? locationError;
   Map<String, dynamic>? cartQuote;
+  String? quotedCoupon;
+  bool couponFromCart = false;
+  bool quoteBusy = false;
   bool quoteRequested = false;
   bool busy = false;
   String? error;
@@ -51,13 +54,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     }
     if (coupon.text.isEmpty) {
       final pending = scope.takePendingCoupon();
-      if (pending != null && pending.isNotEmpty) coupon.text = pending;
+      if (pending != null && pending.isNotEmpty) {
+        coupon.text = pending;
+        couponFromCart = true;
+      }
     }
     if (_requiresHomeDelivery(scope) && fulfillmentType == 'pickup') {
       fulfillmentType = 'home_delivery';
       library = null;
     }
-    if (!quoteRequested && coupon.text.isNotEmpty) {
+    if (!quoteRequested && couponFromCart) {
       quoteRequested = true;
       Future.microtask(_loadQuote);
     }
@@ -73,15 +79,40 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     super.dispose();
   }
 
-  Future<void> _loadQuote() async {
+  /// Asks the server for the real total (and discount, if a code is written).
+  Future<bool> _loadQuote() async {
+    final code = coupon.text.trim();
+    if (mounted) setState(() => quoteBusy = true);
     try {
-      final result = await AppScope.of(context).quoteCart(couponCode: coupon.text.trim());
-      if (!mounted) return;
-      setState(() => cartQuote = result);
+      final result = await AppScope.of(context).quoteCart(couponCode: code);
+      if (!mounted) return false;
+      setState(() {
+        cartQuote = result;
+        quotedCoupon = code;
+        error = null;
+      });
+      return true;
     } catch (e) {
-      if (!mounted) return;
-      setState(() => error = '$e'.replaceFirst('Exception: ', ''));
+      if (!mounted) return false;
+      setState(() {
+        cartQuote = null;
+        quotedCoupon = null;
+        // Let the student fix or remove a code that no longer works.
+        couponFromCart = false;
+        error = '$e'.replaceFirst('Exception: ', '');
+      });
+      return false;
+    } finally {
+      if (mounted) setState(() => quoteBusy = false);
     }
+  }
+
+  void _couponChanged(String _) {
+    setState(() {
+      cartQuote = null;
+      quotedCoupon = null;
+      error = null;
+    });
   }
 
   num _quoteNumber(String key, num fallback) {
@@ -227,9 +258,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       selected ??= await _raceFreshLocation();
       if (selected == null) {
         final diagnostic = await _locationDiagnostics();
-        throw Exception(diagnostic.isEmpty
-            ? 'تعذر تحديد موقعك. تقدر تكمل الطلب بدون الموقع بإدخال عنوان التوصيل أو أقرب نقطة دالة.'
-            : 'تعذر تحديد موقعك. تقدر تكمل الطلب بدون الموقع بإدخال عنوان التوصيل أو أقرب نقطة دالة. تشخيص الجهاز: $diagnostic');
+        if (diagnostic.isNotEmpty) debugPrint('location diagnostics: $diagnostic');
+        throw Exception('تعذر تحديد موقعك. تقدر تكمل الطلب بدون الموقع بإدخال عنوان التوصيل أو أقرب نقطة دالة.');
       }
       if (!mounted) return;
       setState(() { deliveryPosition = selected; locationError = null; });
@@ -285,11 +315,20 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       }
     }
 
+    setState(() { busy = true; error = null; });
+    // Always take the total from the server before sending, so the amount the
+    // student sees matches the order. A wrong discount code stops here.
+    final quoted = await _loadQuote();
+    if (!mounted) return;
+    if (!quoted && coupon.text.trim().isNotEmpty) {
+      setState(() => busy = false);
+      return;
+    }
+    if (!quoted) setState(() => error = null);
     final submittedCartTotal = _quoteNumber('total', c.cartTotal);
     final submittedDeliveryFee = fulfillmentType == 'home_delivery' ? (area?.deliveryFee ?? 0) : 0;
     final submittedFinalTotal = submittedCartTotal + submittedDeliveryFee;
 
-    setState(() { busy = true; error = null; });
     try {
       final result = await c.placeOrder(
         name: customerName,
@@ -520,10 +559,37 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     title: 'إضافات',
                     child: Column(
                       children: [
-                        TextField(controller: coupon, readOnly: coupon.text.isNotEmpty, decoration: const InputDecoration(labelText: 'كود الخصم')),
-                        if (coupon.text.isNotEmpty) ...[
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: coupon,
+                                readOnly: couponFromCart || busy,
+                                onChanged: _couponChanged,
+                                textCapitalization: TextCapitalization.characters,
+                                decoration: const InputDecoration(labelText: 'كود الخصم — اختياري'),
+                              ),
+                            ),
+                            if (!couponFromCart) ...[
+                              const SizedBox(width: 8),
+                              FilledButton.tonal(
+                                onPressed: busy || quoteBusy || coupon.text.trim().isEmpty ? null : _loadQuote,
+                                child: quoteBusy
+                                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                                    : const Text('تطبيق'),
+                              ),
+                            ],
+                          ],
+                        ),
+                        if (coupon.text.trim().isNotEmpty && quotedCoupon == coupon.text.trim() && _quoteNumber('discount', 0) > 0) ...[
                           const SizedBox(height: 7),
-                          const Align(alignment: Alignment.centerRight, child: Text('تم تطبيق الكود من السلة.', style: TextStyle(color: Colors.green, fontSize: 12, fontWeight: FontWeight.w700))),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: Text(
+                              couponFromCart ? 'تم تطبيق الكود من السلة.' : 'تم تطبيق كود الخصم.',
+                              style: const TextStyle(color: Colors.green, fontSize: 12, fontWeight: FontWeight.w700),
+                            ),
+                          ),
                         ],
                         const SizedBox(height: 12),
                         TextField(controller: notes, maxLines: 3, maxLength: 1000, decoration: const InputDecoration(labelText: 'ملاحظات الطلب — اختياري')),

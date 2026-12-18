@@ -48,6 +48,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    AppScope.of(context).appActive = state == AppLifecycleState.resumed;
     if (state == AppLifecycleState.resumed) {
       final now = DateTime.now();
       if (_lastResume == null || now.difference(_lastResume!) > const Duration(seconds: 10)) {

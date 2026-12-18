@@ -309,6 +309,16 @@ class DeliveryAreaModel {
       );
 }
 
+/// Most of one cart line the store can sell: its stock (counted in packs for
+/// pack purchases) and never more than 50. Booklets have no stock limit.
+int cartLineLimit(StoreItem item, String purchaseType, VariantModel? variant) {
+  if (item.isBooklet) return 50;
+  final units = variant != null ? variant.stock : item.stock;
+  final perLine = purchaseType == 'pack' && item.packSize > 1 ? units ~/ item.packSize : units;
+  if (perLine <= 0) return 0;
+  return perLine > 50 ? 50 : perLine;
+}
+
 class CartItem {
   final StoreItem item;
   final int qty;
@@ -361,6 +371,7 @@ class BootstrapData {
   final List<ProductReviewModel> reviews;
   final List<LibraryModel> libraries;
   final List<DeliveryAreaModel> deliveryAreas;
+  final Map<String, String> teacherNames;
 
   const BootstrapData({
     required this.settings,
@@ -372,6 +383,7 @@ class BootstrapData {
     required this.reviews,
     required this.libraries,
     required this.deliveryAreas,
+    this.teacherNames = const {},
   });
 
   factory BootstrapData.fromMap(Map<String, dynamic> map) {
@@ -392,6 +404,10 @@ class BootstrapData {
       reviews: maps(map['productReviews']).map(ProductReviewModel.fromMap).toList(),
       libraries: maps(accountMap['libraries']).map(LibraryModel.fromMap).toList(),
       deliveryAreas: maps(map['deliveryAreas']).map(DeliveryAreaModel.fromMap).toList(),
+      teacherNames: {
+        for (final t in maps(accountMap['teachers']))
+          if (_str(t['id']).isNotEmpty && _str(t['name']).isNotEmpty) _str(t['id']): _str(t['name']),
+      },
     );
   }
 }
