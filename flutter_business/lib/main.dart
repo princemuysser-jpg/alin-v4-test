@@ -9,6 +9,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/business_config.dart';
+import 'core/business_login_error.dart';
 import 'core/business_login_memory.dart';
 import 'core/business_notification_service.dart';
 import 'core/business_notification_signal.dart';
@@ -21,7 +22,7 @@ import 'screens/library_dashboard_screen.dart';
 import 'screens/printer_dual_dashboard_screen.dart';
 import 'screens/teacher_dashboard_screen.dart';
 import 'widgets/business_brand.dart';
-import 'widgets/business_app_mark.dart';
+import 'widgets/business_login_view.dart';
 
 final GlobalKey<NavigatorState> businessNavigatorKey =
     GlobalKey<NavigatorState>();
@@ -299,7 +300,6 @@ class _LoginScreenState extends State<LoginScreen> {
   final username = TextEditingController();
   final password = TextEditingController();
   bool busy = false;
-  bool obscure = true;
   bool remember = false;
   bool loadingRecall = true;
   String? error;
@@ -369,215 +369,22 @@ class _LoginScreenState extends State<LoginScreen> {
       widget.onLoggedIn(loggedAccount);
     } catch (e) {
       if (!mounted) return;
-      setState(() => error = '$e'.replaceFirst('Exception: ', ''));
+      setState(() => error = businessLoginErrorText(e));
     } finally {
       if (mounted) setState(() => busy = false);
     }
   }
 
   @override
-  Widget build(BuildContext context) {
-    final wide = MediaQuery.sizeOf(context).width >= 850;
-    final primary = BusinessBrand.runtimePrimary;
-    return Scaffold(
-      backgroundColor: const Color(0xFFF2F6FB),
-      body: SafeArea(
-        child: Row(
-          children: [
-            if (wide)
-              Expanded(
-                child: Container(
-                  height: double.infinity,
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topRight,
-                      end: Alignment.bottomLeft,
-                      colors: [Color(0xFF102B4E), Color(0xFF174F78), Color(0xFF0F777B)],
-                    ),
-                  ),
-                  child: Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(56),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 420),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const BusinessAppMark(size: 100),
-                            const SizedBox(height: 26),
-                            const Text(
-                              'لوحة تحكم منصة الين',
-                              style: TextStyle(fontSize: 34, fontWeight: FontWeight.w900, color: Colors.white),
-                            ),
-                            const SizedBox(height: 12),
-                            const Text(
-                              'مساحة عمل واحدة لإدارة الطلبات والمبيعات والتسويات بكل ثقة.',
-                              style: TextStyle(fontSize: 18, height: 1.7, color: Color(0xFFE0EDF5)),
-                            ),
-                            const SizedBox(height: 32),
-                            const Wrap(
-                              spacing: 10,
-                              runSpacing: 10,
-                              children: [
-                                _LoginFeature('إدارة الطلبات', Icons.inventory_2_outlined),
-                                _LoginFeature('تقارير مالية', Icons.insights_outlined),
-                                _LoginFeature('طباعة وفواتير', Icons.receipt_long_outlined),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            Expanded(
-              child: Align(
-                alignment: wide ? Alignment.center : Alignment.topCenter,
-                child: SingleChildScrollView(
-                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: EdgeInsets.symmetric(
-                    horizontal: wide ? 22 : 12,
-                    vertical: wide ? 32 : 14,
-                  ),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 440),
-                    child: Card(
-                      elevation: 0,
-                      color: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(25),
-                        side: const BorderSide(color: Color(0xFFE4EBF3)),
-                      ),
-                      child: Padding(
-                        padding: EdgeInsets.all(wide ? 26 : 18),
-                        child: AutofillGroup(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              if (!wide) ...[
-                                const Center(child: BusinessAppMark(size: 64)),
-                                const SizedBox(height: 12),
-                              ],
-                              Text(
-                                'أهلاً بعودتك',
-                                style: TextStyle(fontSize: wide ? 28 : 23, fontWeight: FontWeight.w900, color: primary),
-                              ),
-                              const SizedBox(height: 8),
-                              const Text(
-                                'سجّل الدخول إلى لوحة تحكم منصة الين',
-                                style: TextStyle(color: Color(0xFF667085)),
-                              ),
-                              const SizedBox(height: 26),
-                              TextField(
-                                controller: username,
-                                enabled: !busy && !loadingRecall,
-                                autofillHints: const [AutofillHints.username],
-                                textInputAction: TextInputAction.next,
-                                decoration: const InputDecoration(
-                                  labelText: 'اسم المستخدم',
-                                  prefixIcon: Icon(Icons.person_outline_rounded),
-                                ),
-                              ),
-                              const SizedBox(height: 14),
-                              TextField(
-                                controller: password,
-                                enabled: !busy && !loadingRecall,
-                                autofillHints: const [AutofillHints.password],
-                                textInputAction: TextInputAction.done,
-                                obscureText: obscure,
-                                onSubmitted: (_) => submit(),
-                                decoration: InputDecoration(
-                                  labelText: 'كلمة المرور',
-                                  prefixIcon: const Icon(Icons.lock_outline_rounded),
-                                  suffixIcon: IconButton(
-                                    tooltip: obscure ? 'إظهار كلمة المرور' : 'إخفاء كلمة المرور',
-                                    onPressed: () => setState(() => obscure = !obscure),
-                                    icon: Icon(obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 14),
-                              SizedBox(
-                                height: 54,
-                                child: FilledButton.icon(
-                                  onPressed: busy || loadingRecall ? null : submit,
-                                  icon: busy || loadingRecall
-                                      ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                                      : const Icon(Icons.arrow_forward_rounded),
-                                  label: Text(busy ? 'جارٍ تسجيل الدخول...' : loadingRecall ? 'جارٍ تحميل الحساب...' : 'دخول إلى لوحة الأعمال'),
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              CheckboxListTile(
-                                contentPadding: EdgeInsets.zero,
-                                controlAffinity: ListTileControlAffinity.leading,
-                                value: remember,
-                                onChanged: busy || loadingRecall ? null : (v) => setState(() => remember = v ?? false),
-                                title: const Text('تذكّر بيانات الدخول', style: TextStyle(fontWeight: FontWeight.w700)),
-                                subtitle: Text(
-                                  kIsWeb
-                                      ? 'يحفظ اسم المستخدم، ولحفظ كلمة المرور استخدم مدير كلمات المرور بالمتصفح.'
-                                      : 'يحفظ اسم المستخدم وكلمة المرور في التخزين الآمن لهذا الجهاز فقط.',
-                                  style: const TextStyle(fontSize: 11),
-                                ),
-                              ),
-                              if (error != null) ...[
-                                const SizedBox(height: 10),
-                                Container(
-                                  padding: const EdgeInsets.all(12),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFFFEEEE),
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: Text(error!, style: const TextStyle(color: Color(0xFFB42318))),
-                                ),
-                              ],
-                              const SizedBox(height: 16),
-                              const Center(
-                                child: Text(
-                                  'حسابات المدير • المدرس • المكتبة • المطبعة • المندوب',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(fontSize: 11, color: Color(0xFF667085)),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _LoginFeature extends StatelessWidget {
-  final String title;
-  final IconData icon;
-  const _LoginFeature(this.title, this.icon);
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-    decoration: BoxDecoration(
-      color: Colors.white.withValues(alpha: .10),
-      border: Border.all(color: Colors.white.withValues(alpha: .23)),
-      borderRadius: BorderRadius.circular(12),
-    ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, color: Colors.white, size: 17),
-        const SizedBox(width: 7),
-        Text(title, style: const TextStyle(color: Colors.white, fontSize: 12)),
-      ],
-    ),
+  Widget build(BuildContext context) => BusinessLoginView(
+    username: username,
+    password: password,
+    busy: busy,
+    loadingRecall: loadingRecall,
+    remember: remember,
+    error: error,
+    savesPassword: !kIsWeb,
+    onRememberChanged: (value) => setState(() => remember = value),
+    onSubmit: submit,
   );
 }
