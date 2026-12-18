@@ -53,6 +53,8 @@
 	<true/>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>نستخدم موقعك اختيارياً لتسهيل تحديد عنوان التوصيل. يمكنك إكمال الطلب بدون تشغيل خدمات الموقع.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>نستخدم موقعك اختيارياً وأثناء استخدام التطبيق فقط لتسهيل تحديد عنوان التوصيل. يمكنك إكمال الطلب بدون تشغيل خدمات الموقع.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>remote-notification</string>
