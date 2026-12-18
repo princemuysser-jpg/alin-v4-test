@@ -2475,7 +2475,10 @@ window.Alin.helpers={
     const cartTotal=lines.reduce((sum,line)=>sum+Number(line?.price||0)*Math.max(1,Number(line?.qty||1)),0);
     if(Number(coupon.min_order||0)>0&&cartTotal<Number(coupon.min_order||0))return 0;
     if(String(coupon.discount_type||'percent')==='fixed')return Math.min(eligibleTotal,Math.max(0,Number(coupon.discount_value||0)));
-    return eligible.reduce((sum,line)=>sum+lineDiscount(coupon,Number(line?.price||0)*Math.max(1,Number(line?.qty||1))),0);
+    // The max discount caps the whole order, as the server does.
+    const sum=eligible.reduce((total,line)=>total+lineDiscount(coupon,Number(line?.price||0)*Math.max(1,Number(line?.qty||1))),0);
+    const cap=Math.max(0,Number(coupon.max_discount||0));
+    return cap>0?Math.min(sum,cap):sum;
   }
 
   function persist(code){
