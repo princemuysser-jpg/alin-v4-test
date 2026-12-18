@@ -47,6 +47,7 @@ jobs:
           flutter test test/courier_home_test.dart
           flutter test test/library_order_test.dart
           flutter test test/teacher_home_test.dart
+          flutter test test/admin_tools_test.dart
           flutter test test/business_notification_helpers_test.dart
 
       - name: Build Flutter Web

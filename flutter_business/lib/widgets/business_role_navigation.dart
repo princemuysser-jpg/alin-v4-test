@@ -15,9 +15,9 @@ import '../screens/admin_reports_screen.dart';
 import '../screens/admin_settings_screen.dart';
 import '../screens/admin_store_management_screen.dart';
 import '../screens/admin_teacher_courses_screen.dart';
+import '../screens/admin_tools_screen.dart';
 import '../screens/business_notifications_screen.dart';
 import '../screens/business_party_finance_screen.dart';
-import '../screens/courier_profile_screen.dart';
 import '../screens/teacher_profile_screen.dart';
 import '../screens/teacher_publishing_screen.dart';
 import '../screens/printer_settings_screen.dart';
@@ -313,6 +313,16 @@ class _BusinessRoleNavigationDrawerState
         children: [
           _routeTile(
             context,
+            icon: Icons.dashboard_customize_rounded,
+            title: 'التسويق والإعدادات بنظرة وحدة',
+            subtitle: 'حالة الطلبات والتوصيل والعروض',
+            page: AdminToolsScreen(
+              repository: repository,
+              canBackup: account.role == 'admin',
+            ),
+          ),
+          _routeTile(
+            context,
             icon: Icons.campaign_rounded,
             title: 'الإعلانات والبنرات',
             subtitle: 'بنرات المتجر والعروض المرئية',
@@ -357,6 +367,16 @@ class _BusinessRoleNavigationDrawerState
         title: 'النظام',
         subtitle: 'الإعدادات والهوية والنسخ الاحتياطي',
         children: [
+          _routeTile(
+            context,
+            icon: Icons.dashboard_customize_rounded,
+            title: 'التسويق والإعدادات بنظرة وحدة',
+            subtitle: 'حالة الطلبات والتوصيل والعروض',
+            page: AdminToolsScreen(
+              repository: repository,
+              canBackup: account.role == 'admin',
+            ),
+          ),
           _routeTile(
             context,
             icon: Icons.palette_rounded,
