@@ -3,6 +3,7 @@ import '../core/alin_theme.dart';
 import '../core/app_scope.dart';
 import '../models/catalog.dart';
 import '../screens/details_screen.dart';
+import 'alin_icons.dart';
 import 'alin_network_image.dart';
 
 /// Product / booklet card from the new design: soft picture tile, orange
@@ -31,7 +32,7 @@ class ProductCard extends StatelessWidget {
             ? AlinTheme.softBlue
             : AlinTheme.softOrange;
     final secondLine = item.isBooklet
-        ? (teacher.isNotEmpty ? 'أ. $teacher' : item.subtitle)
+        ? (teacher.isNotEmpty ? AlinIcons.teacherTitle(teacher) : item.subtitle)
         : (item.subtitle.isNotEmpty ? item.subtitle : 'منتج');
 
     void open() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DetailsScreen(item: item)));
@@ -162,7 +163,7 @@ class ProductCard extends StatelessWidget {
                             child: SizedBox(
                               width: 32,
                               height: 32,
-                              child: Icon(Icons.add_rounded, size: 20, color: Theme.of(context).colorScheme.onPrimary),
+                              child: Center(child: AlinSvg(AlinIcons.plus(soldOut ? '#8494AD' : (Theme.of(context).brightness == Brightness.dark ? '#04173D' : '#FFFFFF')), size: 20)),
                             ),
                           ),
                         ),

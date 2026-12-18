@@ -189,7 +189,7 @@ class _CartScreenState extends State<CartScreen> {
                                             messenger.showSnackBar(const SnackBar(content: Text('وصلت لأكثر كمية متوفرة من هذا المنتج')));
                                           }
                                         },
-                                        icon: Icon(Icons.add_rounded, color: Theme.of(context).colorScheme.primary),
+                                        icon: AlinSvg(AlinIcons.plus(Theme.of(context).brightness == Brightness.dark ? '#7FB0FF' : '#00369A'), size: 22),
                                       ),
                                       Text('${line.qty}', style: const TextStyle(fontWeight: FontWeight.w900)),
                                       IconButton(onPressed: () => c.setCartQty(index, line.qty - 1), icon: Icon(line.qty == 1 ? Icons.delete_outline_rounded : Icons.remove_rounded, color: line.qty == 1 ? AlinTheme.heart : Theme.of(context).colorScheme.primary)),

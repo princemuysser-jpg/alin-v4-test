@@ -44,6 +44,16 @@ class AlinIcons {
     return '''<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4.2" fill="${on ? c : 'none'}" stroke="$c" stroke-width="1.8"/><path d="M4 21 a8 7 0 0 1 16 0Z" fill="${on ? _c : 'none'}" stroke="${on ? _c : c}" stroke-width="1.8" stroke-linejoin="round"/></svg>''';
   }
 
+  static String plus(String color) => '''<svg viewBox="0 0 24 24"><path d="M12 5 V19 M5 12 H19" stroke="$color" stroke-width="2.6" stroke-linecap="round"/></svg>''';
+
+  /// «أ. فلان» unless the stored name already starts with a title.
+  static String teacherTitle(String name) {
+    final n = name.trim();
+    if (n.isEmpty) return '';
+    if (RegExp(r'^(أ\.|ا\.|أ\s|استاذ|أستاذ|الأستاذ|الاستاذ|د\.|دكتور|الدكتور|م\.)').hasMatch(n)) return n;
+    return 'أ. $n';
+  }
+
   static String bag(String color) => '''<svg viewBox="0 0 24 24"><path d="M5 8 H19 L18 20 a1.5 1.5 0 0 1 -1.5 1.4 H7.5 A1.5 1.5 0 0 1 6 20Z" fill="$color"/><path d="M8.5 8 V6.5 a3.5 3.5 0 0 1 7 0 V8" fill="none" stroke="$color" stroke-width="1.8"/></svg>''';
 
   /// Picks the drawn icon for a store category.

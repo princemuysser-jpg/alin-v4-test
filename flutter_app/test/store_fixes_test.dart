@@ -1,6 +1,7 @@
 import 'package:alin_flutter/core/arabic_search.dart';
 import 'package:alin_flutter/core/order_status.dart';
 import 'package:alin_flutter/models/catalog.dart';
+import 'package:alin_flutter/widgets/alin_icons.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 StoreItem _product({int stock = 3, int packSize = 0, num? packPrice}) => StoreItem.product({
@@ -61,5 +62,12 @@ void main() {
     expect(groupedNumber(1250000), '1,250,000');
     expect(groupedNumber(750), '750');
     expect(_product().priceText, '1,000 د.ع');
+  });
+
+  test('teacher title is not doubled', () {
+    expect(AlinIcons.teacherTitle('مصطفى نعمت'), 'أ. مصطفى نعمت');
+    expect(AlinIcons.teacherTitle('استاذ مصطفى نعمت'), 'استاذ مصطفى نعمت');
+    expect(AlinIcons.teacherTitle('أ. علي'), 'أ. علي');
+    expect(AlinIcons.teacherTitle(''), '');
   });
 }

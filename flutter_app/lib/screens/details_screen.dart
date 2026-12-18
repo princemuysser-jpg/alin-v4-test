@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../core/app_scope.dart';
+import '../widgets/alin_icons.dart';
 import '../core/alin_theme.dart';
 import '../models/catalog.dart';
 import '../state/app_controller.dart';
@@ -329,7 +330,7 @@ class _DetailsScreenState extends State<DetailsScreen> {
                   child: Text(teacher.characters.first, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
                 ),
                 const SizedBox(width: 8),
-                Expanded(child: Text('أ. $teacher', style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700))),
+                Expanded(child: Text(AlinIcons.teacherTitle(teacher), style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700))),
               ],
             ),
           ] else if (item.subtitle.isNotEmpty) ...[
