@@ -966,6 +966,15 @@ class AdminDesktopNavigationSidebar extends StatelessWidget {
                     [
                       _routeItem(
                         context,
+                        Icons.dashboard_customize_rounded,
+                        'كل الأدوات بنظرة وحدة',
+                        AdminToolsScreen(
+                          repository: repository,
+                          canBackup: account.role == 'admin',
+                        ),
+                      ),
+                      _routeItem(
+                        context,
                         Icons.campaign_rounded,
                         'الإعلانات والبنرات',
                         AdminStoreManagementScreen(
@@ -999,6 +1008,15 @@ class AdminDesktopNavigationSidebar extends StatelessWidget {
                     Icons.settings_rounded,
                     const Color(0xFF64748B),
                     [
+                      _routeItem(
+                        context,
+                        Icons.dashboard_customize_rounded,
+                        'كل الأدوات بنظرة وحدة',
+                        AdminToolsScreen(
+                          repository: repository,
+                          canBackup: account.role == 'admin',
+                        ),
+                      ),
                       _routeItem(
                         context,
                         Icons.palette_rounded,
