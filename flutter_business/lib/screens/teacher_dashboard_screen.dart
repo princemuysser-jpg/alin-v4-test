@@ -1,4 +1,9 @@
 import 'package:flutter/material.dart';
+
+import '../core/business_format.dart';
+import '../core/teacher_summary.dart';
+import '../data/business_finance_repository.dart';
+import '../widgets/teacher_home_view.dart';
 import '../widgets/business_brand.dart';
 import '../data/business_repository.dart';
 import '../models/business_account.dart';
@@ -28,6 +33,9 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
   List<Map<String, dynamic>> booklets = [];
   List<Map<String, dynamic>> orders = [];
   List<Map<String, dynamic>> settlements = [];
+
+  /// Official amount owed to the teacher, when the finance service answers.
+  num? officialBalance;
   bool loading = true;
   String? error;
   String tab = 'home';
@@ -85,8 +93,21 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
             .order('created_at', ascending: false)
             .limit(200),
       ]);
+      num? official;
+      try {
+        final summary = await widget.repository.financePartySummaryV2(
+          role: 'teacher',
+          partyId: widget.account.id,
+        );
+        if (summary.containsKey('remaining')) {
+          official = number(summary['remaining']);
+        }
+      } catch (_) {
+        // The local figure is shown if the finance service is unavailable.
+      }
       if (!mounted) return;
       setState(() {
+        officialBalance = official;
         booklets = (results[0] as List).cast<Map<String, dynamic>>();
         orders = (results[1] as List).cast<Map<String, dynamic>>();
         settlements = (results[2] as List).cast<Map<String, dynamic>>();
@@ -124,7 +145,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
   }
 
   num number(dynamic value) => num.tryParse('$value') ?? 0;
-  String money(dynamic value) => '${number(value).round()} د.ع';
+  String money(dynamic value) => BusinessFormat.money(value);
 
   bool isDone(Map<String, dynamic> o) => const {
     'completed',
@@ -370,78 +391,6 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
     ]),
   );
 
-  Widget _homeSummary(num earned, num balance, int completed) =>
-    Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Container(
-        padding: const EdgeInsets.all(22),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            begin: Alignment.topRight,
-            end: Alignment.bottomLeft,
-            colors: [Color(0xFF102B4E), Color(0xFF195F79), Color(0xFF1B8F8C)],
-          ),
-          borderRadius: BorderRadius.circular(24),
-          boxShadow: [BoxShadow(
-            color: BusinessBrand.navy.withValues(alpha: .12),
-            blurRadius: 24, offset: const Offset(0, 9),
-          )],
-        ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Row(children: [
-            Icon(Icons.auto_stories_rounded, color: Color(0xFFD5EDE8), size: 30),
-            SizedBox(width: 10),
-            Text('مساحة المدرس', style: TextStyle(
-              color: Color(0xFFA6F5E0), fontWeight: FontWeight.w800)),
-          ]),
-          const SizedBox(height: 14),
-          Text('أهلاً أستاذ ${widget.account.name}',
-            style: const TextStyle(
-              color: Colors.white, fontSize: 23, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 6),
-          const Text('كل ما يخص ملازمك ومبيعاتك ومستحقاتك بواجهة واحدة.',
-            style: TextStyle(color: Colors.white70, fontSize: 13)),
-        ]),
-      ),
-      const SizedBox(height: 20),
-      LayoutBuilder(builder: (context, constraints) {
-        final columns = constraints.maxWidth >= 930
-            ? 4
-            : constraints.maxWidth >= 460
-                ? 2
-                : 1;
-        final gap = 10.0;
-        final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
-        return Wrap(spacing: gap, runSpacing: gap, children: [
-          SizedBox(width: width, child: _metric(
-            'ملازمي', '${booklets.length}',
-            Icons.menu_book_rounded, _teacherBlue)),
-          SizedBox(width: width, child: _metric(
-            'الطلبات المكتملة', '$completed',
-            Icons.task_alt_rounded, _teacherTeal)),
-          SizedBox(width: width, child: _metric(
-            'إجمالي الأرباح', money(earned),
-            Icons.payments_rounded, _teacherPurple)),
-          SizedBox(width: width, child: _metric(
-            'رصيدي الحالي', money(balance),
-            Icons.account_balance_wallet_rounded, BusinessBrand.success)),
-        ]);
-      }),
-      const SizedBox(height: 18),
-      Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BusinessBrand.pastelCard(_teacherTeal, strength: .055),
-        child: Row(children: [
-          const Icon(Icons.lightbulb_outline_rounded, color: BusinessBrand.teal),
-          const SizedBox(width: 11),
-          Expanded(child: Text(
-            'تابع ملازمك وطلبات الطلاب والأرباح من شريط التنقل.',
-            style: const TextStyle(color: BusinessBrand.ink, fontSize: 12.5),
-          )),
-        ]),
-      ),
-    ]);
-
-  @override
   Widget build(BuildContext context) {
     final completedOrders = orders.where(isDone).toList();
     final earned = completedOrders.fold<num>(
@@ -506,7 +455,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
               padding: EdgeInsets.fromLTRB(sidePadding, desktop ? 28 : 19,
                 sidePadding, 28),
               children: [
-                _sectionHeading(),
+                if (tab != 'home') _sectionHeading(),
                 if (loading)
                   const Padding(padding: EdgeInsets.all(40),
                     child: Center(child: CircularProgressIndicator()))
@@ -524,8 +473,20 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
                     ]),
                   )
                 else if (tab == 'home')
-                  _homeSummary(earned, balance < 0 ? 0 : balance,
-                    completedOrders.length)
+                  TeacherHomeView(
+                    name: widget.account.name,
+                    summary: TeacherSummary.build(
+                      booklets: booklets,
+                      orders: orders,
+                      settlements: settlements,
+                      now: DateTime.now(),
+                    ),
+                    officialBalance: officialBalance,
+                    onUpload: openPublishing,
+                    onOpenBooklets: () => selectTab('booklets'),
+                    onOpenOrders: () => selectTab('orders'),
+                    onOpenFinance: () => selectTab('finance'),
+                  )
                 else if (tab == 'booklets') _booklets()
                 else if (tab == 'orders') _orders()
                 else if (tab == 'finance')
@@ -536,44 +497,6 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
         ]),
       );
     });
-  }
-
-  Widget _metric(String label, String value, IconData icon, Color accent) {
-    return Container(
-      constraints: const BoxConstraints(minHeight: 110),
-      padding: const EdgeInsets.all(14),
-      decoration: BusinessBrand.pastelCard(accent, strength: .11),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 36, height: 36,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: .75),
-              borderRadius: BorderRadius.circular(11),
-            ),
-            child: Icon(icon, color: accent, size: 20),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 19, fontWeight: FontWeight.w900,
-              color: BusinessBrand.ink,
-            ),
-          ),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 12,
-              color: BusinessBrand.muted, fontWeight: FontWeight.w700),
-          ),
-        ],
-      ),
-    );
   }
 
   Widget _filterChip(String label, String value, String selected,

@@ -69,6 +69,8 @@ class LibraryFlow {
       'completed' || 'delivered' => 'مسلّم',
       'cancelled' || 'canceled' => 'ملغي',
       'rejected' => 'مرفوض',
+      'assigned' => 'تعيّن مندوب',
+      'picked_up' || 'out_for_delivery' => 'ويا المندوب',
       _ => status,
     };
   }

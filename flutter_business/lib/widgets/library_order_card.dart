@@ -53,7 +53,10 @@ class LibraryOrderCard extends StatelessWidget {
     final step = LibraryFlow.next(order);
     final color = colorOf(order);
     final delivery = LibraryFlow.isDelivery(order);
-    final closed = LibraryFlow.stage(order) >= 3;
+    final status = '${order['status']}';
+    final done = LibraryFlow.doneStatuses.contains(status);
+    final closed = done ||
+        const {'cancelled', 'canceled', 'rejected'}.contains(status);
     final number = _text(order['order_number']);
     final title = _text(order['title']);
     final name = _text(order['student_name']);
@@ -69,7 +72,7 @@ class LibraryOrderCard extends StatelessWidget {
       collectLabel = 'يستلم المندوب من الطالب';
     } else if (paid) {
       collectLabel = 'مدفوع';
-    } else if (closed) {
+    } else if (done) {
       collectLabel = 'استلمت من الطالب';
     } else {
       collectLabel = 'تستلم من الطالب';
