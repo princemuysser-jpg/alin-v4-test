@@ -78,7 +78,7 @@ class ProductCard extends StatelessWidget {
                         PositionedDirectional(
                           top: 7,
                           start: 7,
-                          child: _Tag(text: '-${item.discountPercent}%'),
+                          child: _Tag(text: 'خصم ${item.discountPercent}%'),
                         ),
                       if (soldOut)
                         const PositionedDirectional(top: 7, start: 7, child: _Tag(text: 'نفد', grey: true)),

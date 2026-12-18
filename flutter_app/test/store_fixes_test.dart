@@ -55,4 +55,11 @@ void main() {
     expect(formatIqd('1250000.00'), '1,250,000 د.ع');
     expect(formatIqd(null), '');
   });
+
+  test('prices are written with thousands separators', () {
+    expect(groupedNumber(5500), '5,500');
+    expect(groupedNumber(1250000), '1,250,000');
+    expect(groupedNumber(750), '750');
+    expect(_product().priceText, '1,000 د.ع');
+  });
 }

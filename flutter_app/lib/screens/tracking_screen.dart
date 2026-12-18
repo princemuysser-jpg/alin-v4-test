@@ -119,7 +119,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    'رقم الطلب يوصلك برسالة بعد ما تطلب، وتلگاه هم بصفحة «طلباتي».',
+                    'رقم الطلب يطلعلك أول ما تأكد طلبك، وتلگاه هم بصفحة «طلباتي».',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, height: 1.6),
                   ),

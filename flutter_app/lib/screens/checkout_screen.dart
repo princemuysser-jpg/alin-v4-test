@@ -386,7 +386,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     children: [
                       const Expanded(child: Text('إجمالي الطلب', style: TextStyle(fontWeight: FontWeight.w800))),
                       Text(
-                        '${submittedFinalTotal.toStringAsFixed(0)} ${AlinConfig.currency}',
+                        '${groupedNumber(submittedFinalTotal)} ${AlinConfig.currency}',
                         style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: AlinTheme.navy),
                       ),
                     ],
@@ -503,7 +503,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                           DropdownButtonFormField<DeliveryAreaModel>(
                             initialValue: area,
                             decoration: const InputDecoration(labelText: 'منطقة التوصيل *'),
-                            items: data.deliveryAreas.map((e) => DropdownMenuItem(value: e, child: Text(e.deliveryFee > 0 ? '${e.name} — ${e.deliveryFee.toStringAsFixed(0)} د.ع' : e.name))).toList(),
+                            items: data.deliveryAreas.map((e) => DropdownMenuItem(value: e, child: Text(e.deliveryFee > 0 ? '${e.name} — ${groupedNumber(e.deliveryFee)} د.ع' : e.name))).toList(),
                             onChanged: busy ? null : (value) => setState(() => area = value),
                           ),
                           const SizedBox(height: 10),
@@ -618,7 +618,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                               Row(
                                 children: [
                                   Expanded(child: Text(discount > 0 ? 'الإجمالي بعد الخصم' : (deliveryFee > 0 ? 'الإجمالي مع التوصيل' : 'إجمالي السلة'), style: const TextStyle(fontWeight: FontWeight.w800))),
-                                  Text('${finalTotal.toStringAsFixed(0)} ${AlinConfig.currency}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: AlinTheme.navy)),
+                                  Text('${groupedNumber(finalTotal)} ${AlinConfig.currency}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: AlinTheme.navy)),
                                 ],
                               ),
                             ],
@@ -679,7 +679,7 @@ class _CheckoutPriceLine extends StatelessWidget {
       child: Row(
         children: [
           Expanded(child: Text(title, style: const TextStyle(fontWeight: FontWeight.w700))),
-          Text('$prefix${value.abs().toStringAsFixed(0)} ${AlinConfig.currency}', style: TextStyle(fontWeight: FontWeight.w900, color: green ? Colors.green.shade700 : null)),
+          Text('$prefix${groupedNumber(value.abs())} ${AlinConfig.currency}', style: TextStyle(fontWeight: FontWeight.w900, color: green ? Colors.green.shade700 : null)),
         ],
       ),
     );

@@ -2,6 +2,13 @@ import '../core/alin_config.dart';
 
 num _num(dynamic value) => value is num ? value : num.tryParse('${value ?? 0}') ?? 0;
 String _str(dynamic value) => '${value ?? ''}'.trim();
+
+/// 5500 -> 5,500 (whole dinars; fractions are kept when present).
+String groupedNumber(num value) {
+  final whole = value.truncate().abs().toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
+  final fraction = value % 1 == 0 ? '' : value.abs().toStringAsFixed(2).split('.').last;
+  return '${value < 0 ? '-' : ''}$whole${fraction.isEmpty ? '' : '.$fraction'}';
+}
 bool _bool(dynamic value) => value == true || value == 1 || _str(value).toLowerCase() == 'true';
 
 class CategoryModel {
@@ -195,10 +202,10 @@ class StoreItem {
 
   num get savings => hasDiscount ? oldPrice! - price : 0;
 
-  String get priceText => '${price.toStringAsFixed(price % 1 == 0 ? 0 : 2)} ${AlinConfig.currency}';
+  String get priceText => '${groupedNumber(price)} ${AlinConfig.currency}';
   String get oldPriceText => oldPrice == null
       ? ''
-      : '${oldPrice!.toStringAsFixed(oldPrice! % 1 == 0 ? 0 : 2)} ${AlinConfig.currency}';
+      : '${groupedNumber(oldPrice!)} ${AlinConfig.currency}';
 }
 
 class ProductReviewModel {

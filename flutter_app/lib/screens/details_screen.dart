@@ -18,7 +18,7 @@ class _DetailsScreenState extends State<DetailsScreen> {
   String purchaseType = 'unit';
   int imageIndex = 0;
 
-  String _money(num value) => '${value.toStringAsFixed(value % 1 == 0 ? 0 : 2)} د.ع';
+  String _money(num value) => '${groupedNumber(value)} د.ع';
 
   String _stars(double value) {
     final rounded = value.round().clamp(0, 5).toInt();

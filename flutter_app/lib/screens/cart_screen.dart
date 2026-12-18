@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../core/app_scope.dart';
 import '../core/alin_config.dart';
+import '../models/catalog.dart';
 import '../core/alin_theme.dart';
 import '../widgets/alin_icons.dart';
 import '../widgets/alin_network_image.dart';
@@ -168,7 +169,7 @@ class _CartScreenState extends State<CartScreen> {
                                         if (line.variant != null) Text('التصميم: ${line.variant!.name}', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                                         if (line.purchaseType == 'pack') Text('باكيت ${line.item.packSize}', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                                         const SizedBox(height: 6),
-                                        Text('${line.total.toStringAsFixed(0)} ${AlinConfig.currency}', style: TextStyle(fontWeight: FontWeight.w900, color: Theme.of(context).colorScheme.primary)),
+                                        Text('${groupedNumber(line.total)} ${AlinConfig.currency}', style: TextStyle(fontWeight: FontWeight.w900, color: Theme.of(context).colorScheme.primary)),
                                       ],
                                     ),
                                   ),
@@ -277,7 +278,7 @@ class _CartScreenState extends State<CartScreen> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(quote == null ? 'الإجمالي' : 'بعد الخصم', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
-                              Text('${afterDiscount.toStringAsFixed(0)} ${AlinConfig.currency}', style: TextStyle(fontSize: tablet ? 22 : 19, fontWeight: FontWeight.w900, color: Theme.of(context).colorScheme.primary)),
+                              Text('${groupedNumber(afterDiscount)} ${AlinConfig.currency}', style: TextStyle(fontSize: tablet ? 22 : 19, fontWeight: FontWeight.w900, color: Theme.of(context).colorScheme.primary)),
                             ],
                           ),
                         ),
@@ -315,7 +316,7 @@ class _PriceLine extends StatelessWidget {
       child: Row(
         children: [
           Expanded(child: Text(title, style: TextStyle(fontWeight: strong ? FontWeight.w900 : FontWeight.w700))),
-          Text('$prefix${abs.toStringAsFixed(0)} ${AlinConfig.currency}', style: TextStyle(fontSize: strong ? 18 : 14, fontWeight: FontWeight.w900, color: emphasis ? Colors.green.shade700 : null)),
+          Text('$prefix${groupedNumber(abs)} ${AlinConfig.currency}', style: TextStyle(fontSize: strong ? 18 : 14, fontWeight: FontWeight.w900, color: emphasis ? Colors.green.shade700 : null)),
         ],
       ),
     );

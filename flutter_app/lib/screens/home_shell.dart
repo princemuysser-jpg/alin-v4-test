@@ -299,7 +299,7 @@ class _AlinBottomBar extends StatelessWidget {
                             child: Center(child: AlinSvg(AlinIcons.bag('#3A2400'), size: 24)),
                           ),
                         ),
-                        Text(cartLabel, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AlinTheme.onOrange)),
+                        Text(cartLabel, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: dark ? AlinTheme.orange : AlinTheme.onOrange)),
                       ],
                     ),
                   ),
