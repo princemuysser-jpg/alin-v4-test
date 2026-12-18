@@ -4,7 +4,7 @@
   "start_url": ".",
   "display": "standalone",
   "background_color": "#F2F6FB",
-  "theme_color": "#102B4E",
+  "theme_color": "#0038A0",
   "description": "إدارة أعمال منصة آلين",
   "orientation": "any",
   "dir": "rtl",
@@ -21,6 +21,12 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
+    },
+    {
+      "src": "icons/business-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

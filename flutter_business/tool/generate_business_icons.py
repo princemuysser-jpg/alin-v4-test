@@ -1,37 +1,33 @@
 #!/usr/bin/env python3
-"""Create ALIN Business launcher icons from one controlled A-mark design.
+"""Create ALIN Business launcher icons from the approved brand artwork.
 
 Requires Pillow. Used after flutter create for native platform assets and
-before flutter build web for PWA icons.
+before flutter build web for PWA icons. The artwork lives in tool/brand/.
+From 10 December to 15 January the New Year version (_ny) is used, so a
+build after the season goes back to the normal icon on its own.
 """
 from pathlib import Path
-from PIL import Image, ImageDraw
+from datetime import date
+from PIL import Image
 import json
 import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-SIZE = 1024
+BRAND = ROOT / "tool" / "brand"
+BLUE = "#0038A0"
+
+def new_year_season(today=None):
+    today = today or date.today()
+    return (today.month == 12 and today.day >= 10) or (today.month == 1 and today.day <= 15)
+
+def art(name):
+    suffix = "_ny" if new_year_season() else ""
+    return Image.open(BRAND / f"{name}{suffix}.png")
 
 def build_icon():
-    image = Image.new("RGB", (SIZE, SIZE), "#102B4E")
-    draw = ImageDraw.Draw(image)
-    for y in range(SIZE):
-        t = y / (SIZE - 1)
-        draw.line((0, y, SIZE, y), fill=(
-            int(16 - 7*t), int(43 + 12*t), int(78 + 35*t)
-        ))
-    scale = SIZE / 512
-    def poly(points, color):
-        draw.polygon([(round(x*scale), round(y*scale)) for x, y in points], fill=color)
-    # A-shaped business monogram: light left stroke, teal right stroke,
-    # and a gold growth arc. Keep large open negative space at small sizes.
-    poly([(85,405),(225,105),(250,88),(274,100),(151,405)], "#F8FAFF")
-    poly([(269,104),(422,405),(330,405),(224,194)], "#19C8B7")
-    poly([(95,405),(131,352),(177,311),(223,282),(272,262),
-          (322,250),(370,247),(420,258),(372,255),(326,264),
-          (278,281),(228,308),(182,340),(141,374)], "#E2C178")
-    return image
+    """Full-bleed square icon (iOS, maskable PWA)."""
+    return art("full").convert("RGB")
 
 def save(image, path, size):
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -39,8 +35,12 @@ def save(image, path, size):
     print(f"icon: {path.relative_to(ROOT)} ({size}px)")
 
 def web(master):
+    tile = art("tile")
     for size in [192, 512]:
-        save(master, ROOT / "web" / "icons" / f"business-icon-{size}.png", size)
+        save(tile, ROOT / "web" / "icons" / f"business-icon-{size}.png", size)
+    save(master, ROOT / "web" / "icons" / "business-maskable-512.png", 512)
+    save(master, ROOT / "web" / "icons" / "apple-touch-icon.png", 180)
+    save(tile, ROOT / "web" / "favicon.png", 96)
 
 def android(master):
     directory = ROOT / "android" / "app" / "src" / "main" / "res"
@@ -61,13 +61,11 @@ def android(master):
     values = directory / "values"
     values.mkdir(parents=True, exist_ok=True)
     (values / "alin_business_icon_background.xml").write_text(
-        '<resources><color name="alin_business_icon_background">#102B4E</color></resources>',
+        '<resources><color name="alin_business_icon_background">'+BLUE+'</color></resources>',
         encoding="utf-8"
     )
-    # Transparent foreground with the same monogram, kept in the safe center.
-    icon = master.resize((432,432), Image.Resampling.LANCZOS)
-    foreground = Image.new("RGBA", (432,432), (0,0,0,0))
-    foreground.paste(icon, (0,0))
+    # Transparent foreground with the mark kept in the adaptive safe zone.
+    foreground = art("foreground")
     save(foreground, directory / "mipmap-xxxhdpi" / "ic_launcher_foreground.png", 432)
     for density in ["mdpi","hdpi","xhdpi","xxhdpi"]:
         side = {"mdpi":108,"hdpi":162,"xhdpi":216,"xxhdpi":324}[density]
