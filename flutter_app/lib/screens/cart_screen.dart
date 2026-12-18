@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../core/app_scope.dart';
 import '../core/alin_config.dart';
+import '../core/alin_theme.dart';
+import '../widgets/alin_icons.dart';
 import '../widgets/alin_network_image.dart';
 import 'checkout_screen.dart';
 
@@ -112,7 +114,27 @@ class _CartScreenState extends State<CartScreen> {
         actions: [if (c.cart.isNotEmpty) TextButton(onPressed: c.clearCart, child: const Text('تفريغ السلة'))],
       ),
       body: c.cart.isEmpty
-          ? const Center(child: Text('السلة فارغة'))
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(28),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const AlinSvg(AlinIcons.emptyBag, size: 130),
+                    const SizedBox(height: 14),
+                    const Text('سلتك فارغة', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 4),
+                    Text('ضيف ملازم أو قرطاسية وترجع هنا تكمل طلبك.', textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                    const SizedBox(height: 18),
+                    ElevatedButton.icon(
+                      onPressed: () => Navigator.of(context).maybePop(),
+                      icon: const Icon(Icons.storefront_rounded),
+                      label: const Text('تسوّق هسه'),
+                    ),
+                  ],
+                ),
+              ),
+            )
           : Column(
               children: [
                 Expanded(
@@ -151,7 +173,12 @@ class _CartScreenState extends State<CartScreen> {
                                     ),
                                   ),
                                   const SizedBox(width: 8),
-                                  Column(
+                                  Container(
+                                    decoration: BoxDecoration(
+                                      color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF172742) : AlinTheme.background,
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                    child: Column(
                                     children: [
                                       IconButton(
                                         onPressed: () async {
@@ -161,11 +188,12 @@ class _CartScreenState extends State<CartScreen> {
                                             messenger.showSnackBar(const SnackBar(content: Text('وصلت لأكثر كمية متوفرة من هذا المنتج')));
                                           }
                                         },
-                                        icon: const Icon(Icons.add_circle_outline),
+                                        icon: Icon(Icons.add_rounded, color: Theme.of(context).colorScheme.primary),
                                       ),
                                       Text('${line.qty}', style: const TextStyle(fontWeight: FontWeight.w900)),
-                                      IconButton(onPressed: () => c.setCartQty(index, line.qty - 1), icon: Icon(line.qty == 1 ? Icons.delete_outline : Icons.remove_circle_outline, color: line.qty == 1 ? Colors.red : null)),
+                                      IconButton(onPressed: () => c.setCartQty(index, line.qty - 1), icon: Icon(line.qty == 1 ? Icons.delete_outline_rounded : Icons.remove_rounded, color: line.qty == 1 ? AlinTheme.heart : Theme.of(context).colorScheme.primary)),
                                     ],
+                                    ),
                                   ),
                                 ],
                               ),
@@ -206,6 +234,23 @@ class _CartScreenState extends State<CartScreen> {
                                 Text(quoteError!, style: TextStyle(color: Colors.red.shade700, fontWeight: FontWeight.w700)),
                               ],
                               if (quote != null) ...[
+                                const SizedBox(height: 10),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                  decoration: BoxDecoration(
+                                    color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF102A3A) : AlinTheme.softCyan,
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(color: AlinTheme.cyan, width: 1.4),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      const Icon(Icons.discount_outlined, color: Color(0xFF0B8597), size: 20),
+                                      const SizedBox(width: 8),
+                                      Expanded(child: Text(coupon.text.trim().toUpperCase(), style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF0B6E7C)))),
+                                      const Text('تم التطبيق', style: TextStyle(fontWeight: FontWeight.w800, color: AlinTheme.success, fontSize: 12)),
+                                    ],
+                                  ),
+                                ),
                                 const SizedBox(height: 12),
                                 _PriceLine(title: 'المبلغ قبل الخصم', value: subtotal),
                                 _PriceLine(title: 'قيمة الخصم', value: -discount, emphasis: true),
@@ -239,6 +284,7 @@ class _CartScreenState extends State<CartScreen> {
                         SizedBox(
                           width: tablet ? 240 : 170,
                           child: ElevatedButton(
+                            style: ElevatedButton.styleFrom(backgroundColor: AlinTheme.orange, foregroundColor: AlinTheme.onOrange),
                             onPressed: quoteBusy ? null : checkout,
                             child: const Text('إكمال الطلب', style: TextStyle(fontWeight: FontWeight.w900)),
                           ),

@@ -71,8 +71,8 @@ class _AccountScreenState extends State<AccountScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  c.tr('خيارات', ku: 'هەڵبژاردەکان', en: 'Options'),
-                  style: TextStyle(fontSize: tablet ? 26 : 22, fontWeight: FontWeight.w900),
+                  c.tr('حسابي', ku: 'هەژمارەکەم', en: 'My account'),
+                  style: TextStyle(fontSize: tablet ? 26 : 22, fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -157,30 +157,45 @@ class _AccountScreenState extends State<AccountScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Card(
-          child: Padding(
-            padding: EdgeInsets.all(tablet ? 28 : 20),
-            child: Row(
-              children: [
-                CircleAvatar(
-                  radius: tablet ? 38 : 32,
-                  backgroundColor: const Color(0xFFE9F2FA),
-                  child: Text(student.name.isEmpty ? 'ط' : student.name.substring(0, 1), style: TextStyle(fontSize: tablet ? 28 : 24, fontWeight: FontWeight.w900, color: AlinTheme.navy)),
+        Container(
+          padding: EdgeInsets.all(tablet ? 24 : 18),
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF0B2A6B) : AlinTheme.blue,
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: tablet ? 70 : 60,
+                height: tablet ? 70 : 60,
+                decoration: BoxDecoration(color: AlinTheme.cyan, borderRadius: BorderRadius.circular(20)),
+                alignment: Alignment.center,
+                child: Text(
+                  '${student.name}'.isEmpty ? 'ط' : '${student.name}'.characters.first,
+                  style: TextStyle(fontSize: tablet ? 28 : 24, fontWeight: FontWeight.w800, color: Colors.white),
                 ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('أهلاً ${student.name} 👋', style: TextStyle(fontSize: tablet ? 24 : 20, fontWeight: FontWeight.w900)),
-                      const SizedBox(height: 4),
-                      Text(student.phone, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-                      if (c.studentVerifying) Padding(padding: const EdgeInsets.only(top: 6), child: Text(c.tr('جارٍ تأكيد الجلسة...', ku: 'پشتڕاستکردنەوەی دانیشتن...', en: 'Verifying session...'), style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant))),
-                    ],
-                  ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(student.name, style: TextStyle(fontSize: tablet ? 22 : 19, fontWeight: FontWeight.w800, color: Colors.white)),
+                    const SizedBox(height: 2),
+                    Text(
+                      student.grade.isNotEmpty ? student.grade : student.phone,
+                      style: const TextStyle(color: Color(0xFFA9C8FF), fontSize: 13),
+                    ),
+                    if (c.studentVerifying)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text(c.tr('جارٍ تأكيد الجلسة...', ku: 'پشتڕاستکردنەوەی دانیشتن...', en: 'Verifying session...'), style: const TextStyle(fontSize: 11, color: Color(0xFF9FE6F0))),
+                      ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 14),
@@ -188,7 +203,7 @@ class _AccountScreenState extends State<AccountScreen> {
           child: Column(
             children: [
               ListTile(
-                leading: const Icon(Icons.receipt_long_outlined),
+                leading: const _MenuIcon(Icons.receipt_long_outlined, tone: 'blue'),
                 title: const Text('طلباتي'),
                 subtitle: const Text('عرض طلباتك السابقة وحالتها'),
                 trailing: const Icon(Icons.chevron_left),
@@ -196,7 +211,7 @@ class _AccountScreenState extends State<AccountScreen> {
               ),
               const Divider(height: 1),
               ListTile(
-                leading: const Icon(Icons.card_giftcard_outlined),
+                leading: const _MenuIcon(Icons.card_giftcard_outlined, tone: 'orange'),
                 title: const Text('العروض الخاصة'),
                 subtitle: const Text('الخصومات المخصصة لحسابك'),
                 trailing: const Icon(Icons.chevron_left),
@@ -310,7 +325,7 @@ class _AccountScreenState extends State<AccountScreen> {
       child: Column(
         children: [
           ListTile(
-            leading: const Icon(Icons.chat_bubble_outline_rounded),
+            leading: const _MenuIcon(Icons.chat_bubble_outline_rounded, tone: 'cyan'),
             title: Text(c.tr('تواصل معنا', ku: 'پەیوەندیمان پێوە بکە', en: 'Contact us'), style: const TextStyle(fontWeight: FontWeight.w900)),
             subtitle: Text(c.tr('للاستفسار والدعم', ku: 'بۆ پرسیار و پشتگیری', en: 'Questions and support')),
             trailing: const Icon(Icons.chevron_left_rounded),
@@ -318,7 +333,7 @@ class _AccountScreenState extends State<AccountScreen> {
           ),
           const Divider(height: 1),
           ListTile(
-            leading: const Icon(Icons.privacy_tip_outlined),
+            leading: const _MenuIcon(Icons.privacy_tip_outlined, tone: 'blue'),
             title: Text(c.tr('سياسة الخصوصية', ku: 'سیاسەتی تایبەتمەندی', en: 'Privacy policy'), style: const TextStyle(fontWeight: FontWeight.w900)),
             subtitle: Text(c.tr('كيف نحمي ونستخدم بياناتك', ku: 'چۆن داتاکانت پارێزراون', en: 'How your data is used and protected')),
             trailing: const Icon(Icons.open_in_new_rounded, size: 18),
@@ -326,7 +341,7 @@ class _AccountScreenState extends State<AccountScreen> {
           ),
           const Divider(height: 1),
           ListTile(
-            leading: const Icon(Icons.manage_accounts_outlined),
+            leading: const _MenuIcon(Icons.manage_accounts_outlined, tone: 'pink'),
             title: Text(c.tr('طلب حذف الحساب', ku: 'داوای سڕینەوەی هەژمار', en: 'Account deletion request'), style: const TextStyle(fontWeight: FontWeight.w900)),
             subtitle: Text(c.tr('صفحة خارجية لطلب حذف الحساب', ku: 'پەڕەی دەرەکی بۆ داواکاری سڕینەوە', en: 'External page to request account deletion')),
             trailing: const Icon(Icons.open_in_new_rounded, size: 18),
@@ -334,7 +349,7 @@ class _AccountScreenState extends State<AccountScreen> {
           ),
           const Divider(height: 1),
           ListTile(
-            leading: const Icon(Icons.info_outline_rounded),
+            leading: const _MenuIcon(Icons.info_outline_rounded, tone: 'cyan'),
             title: Text(c.tr('حول منصة آلين', ku: 'دەربارەی پلاتفۆرمی ئالین', en: 'About Alin Platform'), style: const TextStyle(fontWeight: FontWeight.w900)),
             subtitle: Text(c.tr('معلومات عن المنصة وخدماتها', ku: 'زانیاری دەربارەی پلاتفۆرم', en: 'Platform information and services')),
             trailing: const Icon(Icons.chevron_left_rounded),
@@ -664,6 +679,30 @@ class _PersonalOffersScreenState extends State<PersonalOffersScreen> {
                 );
               },
             ),
+    );
+  }
+}
+
+/// Small coloured square behind a menu icon, as in the approved design.
+class _MenuIcon extends StatelessWidget {
+  final IconData icon;
+  final String tone;
+  const _MenuIcon(this.icon, {required this.tone});
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final (Color bg, Color fg) = switch (tone) {
+      'orange' => (AlinTheme.softOrange, const Color(0xFFC77C00)),
+      'cyan' => (AlinTheme.softCyan, const Color(0xFF0B8597)),
+      'pink' => (AlinTheme.softPink, const Color(0xFFD03A4E)),
+      _ => (AlinTheme.softBlue, AlinTheme.blue),
+    };
+    return Container(
+      width: 38,
+      height: 38,
+      decoration: BoxDecoration(color: dark ? fg.withValues(alpha: .18) : bg, borderRadius: BorderRadius.circular(12)),
+      child: Icon(icon, size: 20, color: dark ? Colors.white : fg),
     );
   }
 }

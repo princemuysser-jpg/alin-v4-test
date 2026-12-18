@@ -19,6 +19,8 @@ dependencies:
   firebase_core: ^4.13.0
   firebase_messaging: ^16.5.0
   package_info_plus: ^10.2.1
+  flutter_svg: ^2.2.1
+  google_fonts: ^6.3.2
 
 # shared_preferences_android 2.5.0 was released after our last known-good Android build
 # and can fail at runtime with this pinned Flutter toolchain. Keep the Android

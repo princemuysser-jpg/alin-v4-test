@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../core/app_scope.dart';
 import '../core/alin_theme.dart';
+import '../core/order_status.dart';
+import '../widgets/alin_icons.dart';
 
 class TrackingScreen extends StatefulWidget {
   final String? initialOrderCode;
@@ -102,6 +104,25 @@ class _TrackingScreenState extends State<TrackingScreen> {
                 if (result != null) ...[
                   const SizedBox(height: 18),
                   _TrackingResult(data: result!),
+                ] else if (error == null && !busy) ...[
+                  const SizedBox(height: 34),
+                  Center(
+                    child: Container(
+                      width: 110,
+                      height: 110,
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF172742) : AlinTheme.softBlue,
+                        borderRadius: BorderRadius.circular(34),
+                      ),
+                      child: Center(child: AlinSvg(AlinIcons.tracking(true, '#8494AD'), size: 62)),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    'رقم الطلب يوصلك برسالة بعد ما تطلب، وتلگاه هم بصفحة «طلباتي».',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, height: 1.6),
+                  ),
                 ],
               ],
             ),
@@ -176,30 +197,63 @@ class _TrackingResult extends StatelessWidget {
       );
     }
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: dark ? const Color(0xFF0B2A6B) : AlinTheme.blue,
+            borderRadius: BorderRadius.circular(22),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 64,
+                height: 64,
+                decoration: BoxDecoration(color: Colors.white.withValues(alpha: .12), borderRadius: BorderRadius.circular(20)),
+                child: Center(child: AlinSvg(_isDelivery ? AlinIcons.scooter : AlinIcons.booklet, size: 44)),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('حالة الطلب', style: TextStyle(fontSize: 12, color: Color(0xFFA9C8FF))),
+                    Text(orderStatusLabel(_normalizedStatus()), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: Colors.white)),
+                    Text(_isDelivery ? 'توصيل بواسطة مندوب' : 'استلام من مكتبة', style: const TextStyle(fontSize: 12, color: Color(0xFF9FE6F0))),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.receipt_long_rounded, color: AlinTheme.navy),
-                const SizedBox(width: 8),
-                Expanded(child: SelectableText(number, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18))),
+                Row(
+                  children: [
+                    Icon(Icons.receipt_long_rounded, color: Theme.of(context).colorScheme.primary),
+                    const SizedBox(width: 8),
+                    Expanded(child: SelectableText(number, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
+                  ],
+                ),
+                if (item.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(item, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600)),
+                ],
+                const Divider(height: 26),
+                _OrderProgress(steps: steps, currentStep: _currentStep()),
               ],
             ),
-            if (item.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              Text(item, style: const TextStyle(color: AlinTheme.muted, fontWeight: FontWeight.w700)),
-            ],
-            const SizedBox(height: 8),
-            Text(_isDelivery ? 'توصيل بواسطة مندوب' : 'استلام من مكتبة', style: const TextStyle(fontWeight: FontWeight.w800)),
-            const Divider(height: 28),
-            _OrderProgress(steps: steps, currentStep: _currentStep()),
-          ],
+          ),
         ),
-      ),
+      ],
     );
   }
 }
@@ -211,8 +265,9 @@ class _OrderProgress extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final activeColor = Theme.of(context).colorScheme.primary;
-    final inactiveColor = Theme.of(context).colorScheme.outlineVariant;
+    final doneColor = AlinTheme.success;
+    const nowColor = AlinTheme.cyan;
+    final inactiveColor = Theme.of(context).dividerColor;
     return Column(
       children: List.generate(steps.length, (index) {
         final done = index < currentStep;
@@ -230,13 +285,13 @@ class _OrderProgress extends StatelessWidget {
                     height: 26,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: reached ? activeColor : Colors.transparent,
-                      border: Border.all(color: reached ? activeColor : inactiveColor, width: 2),
+                      color: done ? doneColor : (active ? nowColor : inactiveColor),
+                      border: active ? Border.all(color: nowColor.withValues(alpha: .3), width: 5) : null,
                     ),
-                    child: Icon(done ? Icons.check_rounded : (active ? Icons.circle : Icons.circle_outlined), size: active ? 11 : 16, color: reached ? Colors.white : inactiveColor),
+                    child: done ? const Icon(Icons.check_rounded, size: 16, color: Colors.white) : null,
                   ),
                   if (index < steps.length - 1)
-                    Container(width: 2, height: 34, color: index < currentStep ? activeColor : inactiveColor),
+                    Container(width: 3, height: 32, color: index < currentStep ? (index + 1 == currentStep ? nowColor : doneColor) : inactiveColor),
                 ],
               ),
             ),
@@ -247,9 +302,9 @@ class _OrderProgress extends StatelessWidget {
                 child: Text(
                   steps[index],
                   style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: active ? FontWeight.w900 : FontWeight.w700,
-                    color: reached ? Theme.of(context).colorScheme.onSurface : Theme.of(context).colorScheme.onSurfaceVariant,
+                    fontSize: 15,
+                    fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+                    color: active ? const Color(0xFF0B8597) : (reached ? Theme.of(context).colorScheme.onSurface : Theme.of(context).colorScheme.onSurfaceVariant),
                   ),
                 ),
               ),

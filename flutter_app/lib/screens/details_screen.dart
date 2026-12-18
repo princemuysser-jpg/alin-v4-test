@@ -198,8 +198,14 @@ class _DetailsScreenState extends State<DetailsScreen> {
       }
     }
 
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final teacher = c.bootstrap?.teacherNames[item.teacherId] ?? '';
+    final soldOut = item.isProduct && item.stock <= 0;
     final gallery = Container(
-      color: Theme.of(context).colorScheme.surface,
+      decoration: BoxDecoration(
+        color: dark ? const Color(0xFF172742) : AlinTheme.softBlue,
+        borderRadius: tablet ? BorderRadius.circular(28) : const BorderRadius.vertical(bottom: Radius.circular(30)),
+      ),
       child: Column(
         children: [
           AspectRatio(
@@ -222,13 +228,13 @@ class _DetailsScreenState extends State<DetailsScreen> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
                         decoration: BoxDecoration(
-                          color: AlinTheme.gold,
-                          borderRadius: BorderRadius.circular(999),
+                          color: AlinTheme.orange,
+                          borderRadius: BorderRadius.circular(10),
                         ),
                         child: Text(
                           'خصم ${item.discountPercent}%',
                           style: const TextStyle(
-                            color: Colors.white,
+                            color: AlinTheme.onOrange,
                             fontWeight: FontWeight.w900,
                             fontSize: 13,
                           ),
@@ -276,6 +282,21 @@ class _DetailsScreenState extends State<DetailsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (item.subject.isNotEmpty || item.grade.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  if (item.subject.isNotEmpty && item.subject != item.category)
+                    _InfoChip(text: item.subject, color: AlinTheme.cyan),
+                  if (item.grade.isNotEmpty) _InfoChip(text: item.grade, color: AlinTheme.blue),
+                  if (item.category.isNotEmpty && (item.subject.isEmpty || item.subject == item.category))
+                    _InfoChip(text: item.category, color: AlinTheme.blue),
+                ],
+              ),
+            ),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -298,7 +319,20 @@ class _DetailsScreenState extends State<DetailsScreen> {
               ),
             ],
           ),
-          if (item.subtitle.isNotEmpty) ...[
+          if (teacher.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                CircleAvatar(
+                  radius: 15,
+                  backgroundColor: AlinTheme.blue,
+                  child: Text(teacher.characters.first, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+                ),
+                const SizedBox(width: 8),
+                Expanded(child: Text('أ. $teacher', style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700))),
+              ],
+            ),
+          ] else if (item.subtitle.isNotEmpty) ...[
             const SizedBox(height: 5),
             Text(
               item.subtitle,
@@ -369,12 +403,12 @@ class _DetailsScreenState extends State<DetailsScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
                     decoration: BoxDecoration(
-                      color: AlinTheme.gold.withValues(alpha: .15),
-                      borderRadius: BorderRadius.circular(999),
+                      color: AlinTheme.orange,
+                      borderRadius: BorderRadius.circular(10),
                     ),
                     child: Text(
-                      'خصم ${item.discountPercent}% • وفرت ${_money(item.savings)}',
-                      style: const TextStyle(fontWeight: FontWeight.w900, color: AlinTheme.navy, fontSize: 12),
+                      'وفّرت ${_money(item.savings)}',
+                      style: const TextStyle(fontWeight: FontWeight.w800, color: AlinTheme.onOrange, fontSize: 12),
                     ),
                   ),
               ],
@@ -445,18 +479,7 @@ class _DetailsScreenState extends State<DetailsScreen> {
               ),
             ),
           ],
-          const SizedBox(height: 24),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              onPressed: item.isProduct && item.stock <= 0 ? null : add,
-              icon: const Icon(Icons.shopping_bag_outlined),
-              label: Text(
-                c.tr('إضافة إلى السلة', ku: 'زیادکردن بۆ سەبەتە', en: 'Add to cart'),
-                style: const TextStyle(fontWeight: FontWeight.w900),
-              ),
-            ),
-          ),
+          const SizedBox(height: 8),
         ],
       ),
     );
@@ -487,6 +510,49 @@ class _DetailsScreenState extends State<DetailsScreen> {
 
     return Scaffold(
       appBar: AppBar(title: Text(c.tr('تفاصيل المنتج', ku: 'وردەکاری بەرهەم', en: 'Product details'))),
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surface,
+          border: Border(top: BorderSide(color: Theme.of(context).dividerColor)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            child: Row(
+              children: [
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(c.tr('السعر', ku: 'نرخ', en: 'Price'), style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                    Text(
+                      purchaseType == 'pack' && item.packPrice != null ? _money(item.packPrice!) : item.priceText,
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.primary),
+                    ),
+                  ],
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AlinTheme.orange,
+                      foregroundColor: AlinTheme.onOrange,
+                      minimumSize: const Size(0, 52),
+                    ),
+                    onPressed: soldOut ? null : add,
+                    icon: const Icon(Icons.shopping_bag_rounded),
+                    label: Text(
+                      soldOut ? 'نفد من المخزون' : c.tr('أضف للسلة', ku: 'زیادکردن بۆ سەبەتە', en: 'Add to cart'),
+                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
       body: ListView(
         children: [
           main,
@@ -497,6 +563,19 @@ class _DetailsScreenState extends State<DetailsScreen> {
       ),
     );
   }
+}
+
+class _InfoChip extends StatelessWidget {
+  final String text;
+  final Color color;
+  const _InfoChip({required this.text, required this.color});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+        decoration: BoxDecoration(color: color.withValues(alpha: .12), borderRadius: BorderRadius.circular(9)),
+        child: Text(text, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Theme.of(context).brightness == Brightness.dark ? Colors.white : color)),
+      );
 }
 
 class _ReviewsSection extends StatelessWidget {

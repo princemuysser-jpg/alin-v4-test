@@ -5,8 +5,7 @@ import '../core/alin_theme.dart';
 import '../models/catalog.dart';
 import '../widgets/alin_network_image.dart';
 import '../widgets/product_card.dart';
-import 'details_screen.dart';
-import '../core/alin_brand.dart';
+import '../widgets/alin_icons.dart';
 
 class StoreScreen extends StatefulWidget {
   const StoreScreen({super.key});
@@ -279,25 +278,33 @@ class _SearchBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
     return Container(
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: Theme.of(context).dividerColor),
-        boxShadow: [BoxShadow(color: AlinTheme.navy.withValues(alpha: .04), blurRadius: 12, offset: const Offset(0, 4))],
       ),
       child: TextField(
         controller: controller,
         onChanged: onChanged,
         decoration: InputDecoration(
           hintText: 'ابحث عن ملزمة، مادة، مدرس أو منتج',
-          prefixIcon: const Icon(Icons.search_rounded),
+          prefixIcon: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(color: primary, borderRadius: BorderRadius.circular(11)),
+              child: Icon(Icons.search_rounded, size: 19, color: Theme.of(context).colorScheme.onPrimary),
+            ),
+          ),
           suffixIcon: controller.text.isEmpty ? null : IconButton(onPressed: onClear, icon: const Icon(Icons.close_rounded)),
           filled: false,
           border: InputBorder.none,
           enabledBorder: InputBorder.none,
           focusedBorder: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(vertical: 15, horizontal: 14),
+          contentPadding: const EdgeInsets.symmetric(vertical: 15, horizontal: 6),
         ),
       ),
     );
@@ -335,23 +342,12 @@ class _HomeCategories extends StatelessWidget {
     return '${settings[key] ?? ''}'.trim();
   }
 
-  IconData _iconFor(CategoryModel item) {
-    final type = _type(item.type);
-    if (type == 'booklet') return Icons.menu_book_rounded;
-    if (type == 'gift') return Icons.card_giftcard_rounded;
-    if (type == 'stationery') return Icons.edit_note_rounded;
-    if (type == 'deal') return Icons.local_offer_rounded;
-    return Icons.grid_view_rounded;
-  }
-
   @override
   Widget build(BuildContext context) {
     final c = AppScope.of(context);
-    final surface = Theme.of(context).colorScheme.surface;
-    final border = Theme.of(context).dividerColor;
     final dark = Theme.of(context).brightness == Brightness.dark;
     final all = [
-      CategoryModel(id: '', name: c.tr('كل المنتجات', ku: 'هەموو بەرهەمەکان', en: 'All products'), type: 'all', sortOrder: -1),
+      CategoryModel(id: '', name: c.tr('الكل', ku: 'هەموو', en: 'All'), type: 'all', sortOrder: -1),
       ...categories,
       if (hasDeals) CategoryModel(id: '__deals__', name: c.tr('عروض', ku: 'داشکاندن', en: 'Offers'), type: 'deal', sortOrder: 999),
     ];
@@ -359,57 +355,49 @@ class _HomeCategories extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _SectionHeading(
-          title: c.tr('تسوّق حسب الأقسام', ku: 'بەپێی بەشەکان بکڕە', en: 'Shop by category'),
+          title: c.tr('الأقسام', ku: 'بەشەکان', en: 'Categories'),
           subtitle: c.tr('اختار القسم المناسب إلك', ku: 'بەشی گونجاو هەڵبژێرە', en: 'Choose what you need'),
         ),
         const SizedBox(height: 10),
         SizedBox(
-          height: 122,
+          height: 96,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: all.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 10),
+            separatorBuilder: (_, __) => const SizedBox(width: 6),
             itemBuilder: (context, index) {
               final item = all[index];
               final imagePath = item.id.isEmpty ? '' : _imageFor(item);
+              final svg = AlinIcons.forCategory(_type(item.type), item.name);
               return InkWell(
                 borderRadius: BorderRadius.circular(20),
                 onTap: item.id.isEmpty ? onAll : () => onCategory(item.id),
-                child: Container(
-                  width: 138,
-                  padding: const EdgeInsets.fromLTRB(9, 9, 9, 10),
-                  decoration: BoxDecoration(
-                    color: dark ? const Color(0xFF0E3659) : const Color(0xFF0B3158),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: dark ? const Color(0xFF4B6F8F) : const Color(0xFF315778)),
-                    boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: dark ? .12 : .07), blurRadius: 14, offset: const Offset(0, 5))],
-                  ),
+                child: SizedBox(
+                  width: 76,
                   child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Container(
-                        width: 68,
-                        height: 68,
+                        width: 64,
+                        height: 64,
                         clipBehavior: Clip.antiAlias,
                         decoration: BoxDecoration(
-                          color: surface,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: border),
+                          color: AlinIcons.tileFor(svg, dark),
+                          borderRadius: BorderRadius.circular(20),
                         ),
                         child: imagePath.isNotEmpty
                             ? Padding(
-                                padding: const EdgeInsets.all(3),
+                                padding: const EdgeInsets.all(6),
                                 child: AlinNetworkImage(path: imagePath, fit: BoxFit.contain),
                               )
-                            : Icon(_iconFor(item), color: AlinTheme.gold, size: 34),
+                            : Center(child: AlinSvg(svg, size: 40)),
                       ),
-                      const SizedBox(height: 7),
+                      const SizedBox(height: 6),
                       Text(
                         item.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12),
+                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
                       ),
                     ],
                   ),
@@ -442,115 +430,18 @@ class _ShelfSection extends StatelessWidget {
           _SectionHeading(title: title, subtitle: subtitle),
           const SizedBox(height: 10),
           SizedBox(
-            height: roomy ? 270 : 238,
+            height: roomy ? 290 : 262,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: items.length,
               separatorBuilder: (_, __) => const SizedBox(width: 10),
               itemBuilder: (context, index) => SizedBox(
-                width: roomy ? 190 : 164,
-                child: _ShelfCard(item: items[index]),
+                width: roomy ? 190 : 162,
+                child: ProductCard(item: items[index]),
               ),
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _ShelfCard extends StatelessWidget {
-  final StoreItem item;
-  const _ShelfCard({required this.item});
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppScope.of(context);
-    final favorite = c.isFavorite(item);
-    return Material(
-      color: Theme.of(context).colorScheme.surface,
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DetailsScreen(item: item))),
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: Theme.of(context).dividerColor),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: Stack(
-                  children: [
-                    Positioned.fill(
-                      child: Container(
-                        color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF102F4D) : const Color(0xFFF9FBFD),
-                        padding: const EdgeInsets.all(10),
-                        child: AlinNetworkImage(path: item.imagePath, fit: BoxFit.contain, thumbnail: true),
-                      ),
-                    ),
-                    Positioned(
-                      top: 7,
-                      left: 7,
-                      child: Material(
-                        color: Theme.of(context).colorScheme.surface.withValues(alpha: .94),
-                        shape: const CircleBorder(),
-                        child: InkWell(
-                          customBorder: const CircleBorder(),
-                          onTap: () => c.toggleFavorite(item),
-                          child: Padding(
-                            padding: const EdgeInsets.all(7),
-                            child: Icon(favorite ? Icons.favorite : Icons.favorite_border, color: favorite ? Colors.red : AlinTheme.navy, size: 19),
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (item.hasDiscount)
-                      Positioned(
-                        top: 8,
-                        right: 8,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-                          decoration: BoxDecoration(color: AlinTheme.gold, borderRadius: BorderRadius.circular(99)),
-                          child: Text(
-                            'خصم ${item.discountPercent}%',
-                            style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
-                    const SizedBox(height: 3),
-                    Text(item.subtitle.isEmpty ? (item.isBooklet ? c.tr('ملزمة', ku: 'ملزمە', en: 'Booklet') : c.tr('منتج', ku: 'بەرهەم', en: 'Product')) : item.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
-                    const SizedBox(height: 6),
-                    Text(item.priceText, style: TextStyle(fontSize: 14, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w900)),
-                    if (item.hasDiscount)
-                      Text(
-                        item.oldPriceText,
-                        style: const TextStyle(
-                          fontSize: 10,
-                          color: Colors.grey,
-                          decoration: TextDecoration.lineThrough,
-                          decorationThickness: 2,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -570,7 +461,7 @@ class _SectionHeading extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: TextStyle(fontSize: 18, color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w900)),
+              Text(title, style: TextStyle(fontSize: 17, color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w800)),
               const SizedBox(height: 2),
               Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
             ],
@@ -737,15 +628,8 @@ class _BannerCarouselState extends State<_BannerCarousel> {
               clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
                 color: surface,
-                borderRadius: BorderRadius.circular(roomy ? 20 : 16),
+                borderRadius: BorderRadius.circular(22),
                 border: Border.all(color: border),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: .07),
-                    blurRadius: 16,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
               ),
               child: banner.imagePath.isNotEmpty
                   ? Container(
@@ -762,14 +646,11 @@ class _BannerCarouselState extends State<_BannerCarousel> {
                   : Container(
                       alignment: Alignment.center,
                       padding: const EdgeInsets.symmetric(horizontal: 18),
+                      color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF102A3A) : AlinTheme.softCyan,
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Image.asset(
-                            AlinBrand.icon,
-                            width: roomy ? 70 : 54,
-                            height: roomy ? 70 : 54,
-                          ),
+                          AlinSvg(AlinIcons.banner, size: roomy ? 70 : 54),
                           if (banner.title.isNotEmpty) ...[
                             const SizedBox(height: 8),
                             Text(

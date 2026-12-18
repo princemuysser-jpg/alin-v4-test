@@ -9,6 +9,7 @@ import 'notifications_screen.dart';
 import 'store_screen.dart';
 import 'tracking_screen.dart';
 import '../core/alin_brand.dart';
+import '../widgets/alin_icons.dart';
 
 class HomeShell extends StatefulWidget {
   final Future<void> Function()? onStoreReady;
@@ -71,111 +72,93 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     final width = MediaQuery.sizeOf(context).width;
     final roomy = width >= 700;
     final unread = c.unreadNotificationCount;
+    final dark = Theme.of(context).brightness == Brightness.dark;
 
-    Widget header() => Material(
-          color: Theme.of(context).colorScheme.surface,
-          child: SafeArea(
-            bottom: false,
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(roomy ? 24 : 14, 9, roomy ? 24 : 12, 9),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(14),
-                      onTap: () => setState(() => index = 0),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 2),
-                        child: Row(
-                          children: [
-                            Image.asset(
-                              AlinBrand.icon,
-                              width: roomy ? 50 : 42,
-                              height: roomy ? 50 : 42,
-                              fit: BoxFit.contain,
-                            ),
-                            const SizedBox(width: 9),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    c.tr('منصة آلين', ku: 'پلاتفۆرمی ئالین', en: 'Alin Platform'),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: roomy ? 20 : 17,
-                                      fontWeight: FontWeight.w900,
-                                      color: AlinTheme.navy,
-                                    ),
-                                  ),
-                                  if (c.student == null)
-                                    Text(
-                                      c.tr('ملازم • قرطاسية • هدايا', ku: 'ملزمە • نووسینگە • دیاری', en: 'Booklets • Stationery • Gifts'),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: roomy ? 11.5 : 10.5,
-                                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    )
-                                  else
-                                    Container(
-                                      margin: const EdgeInsets.only(top: 3),
-                                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFFFF7E2),
-                                        border: Border.all(color: const Color(0xFFE2BE69)),
-                                        borderRadius: BorderRadius.circular(999),
-                                      ),
-                                      child: Text(
-                                        c.tr('أهلاً ${c.student!.name} 👋', ku: 'بەخێربێیت ${c.student!.name} 👋', en: 'Welcome ${c.student!.name} 👋'),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: roomy ? 12.5 : 11.5,
-                                          color: AlinTheme.navy,
-                                          fontWeight: FontWeight.w900,
-                                        ),
-                                      ),
-                                    ),
-                                ],
+    final greeting = c.student == null
+        ? c.tr('هلا بيك يا بطل', ku: 'بەخێربێیت', en: 'Welcome')
+        : c.tr('هلا ${c.student!.name.split(' ').first}', ku: 'بەخێربێیت ${c.student!.name}', en: 'Hi ${c.student!.name}');
+
+    Widget header() => Container(
+          decoration: BoxDecoration(
+            color: dark ? const Color(0xFF0B2A6B) : AlinTheme.blue,
+            borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Stack(
+            children: [
+              PositionedDirectional(
+                end: -40,
+                top: -50,
+                child: Container(
+                  width: 150,
+                  height: 150,
+                  decoration: const BoxDecoration(color: AlinTheme.blueBright, shape: BoxShape.circle),
+                ),
+              ),
+              PositionedDirectional(
+                end: 70,
+                top: 30,
+                child: Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(color: AlinTheme.cyan.withValues(alpha: .28), shape: BoxShape.circle),
+                ),
+              ),
+              SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(roomy ? 24 : 16, 10, roomy ? 24 : 16, 18),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: roomy ? 50 : 44,
+                        height: roomy ? 50 : 44,
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15)),
+                        child: Image.asset(AlinBrand.icon, fit: BoxFit.contain),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: InkWell(
+                          onTap: () => setState(() => index = 0),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                greeting,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 12, color: Color(0xFFA9C8FF), fontWeight: FontWeight.w600),
                               ),
-                            ),
-                          ],
+                              Text(
+                                c.tr('منصة آلين', ku: 'پلاتفۆرمی ئالین', en: 'Alin Platform'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: roomy ? 22 : 20, fontWeight: FontWeight.w800, color: Colors.white, height: 1.25),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
+                      _HeaderAction(
+                        tooltip: c.tr('الإشعارات', ku: 'ئاگادارکردنەوەکان', en: 'Notifications'),
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute(builder: (_) => const NotificationsScreen()),
+                        ),
+                        child: Badge(
+                          isLabelVisible: unread > 0,
+                          backgroundColor: AlinTheme.orange,
+                          textColor: AlinTheme.onOrange,
+                          label: Text(unread > 99 ? '99+' : '$unread', style: const TextStyle(fontWeight: FontWeight.w800)),
+                          child: const Icon(Icons.notifications_none_rounded, color: Colors.white),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                  _HeaderAction(
-                    tooltip: c.tr('الإشعارات', ku: 'ئاگادارکردنەوەکان', en: 'Notifications'),
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const NotificationsScreen()),
-                    ),
-                    child: Badge(
-                      isLabelVisible: unread > 0,
-                      label: Text(unread > 99 ? '99+' : '$unread'),
-                      child: const Icon(Icons.notifications_none_rounded),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  _HeaderAction(
-                    tooltip: c.tr('السلة', ku: 'سەبەتە', en: 'Cart'),
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const CartScreen()),
-                    ),
-                    child: Badge(
-                      isLabelVisible: c.cartCount > 0,
-                      label: Text('${c.cartCount}'),
-                      child: const Icon(Icons.shopping_bag_outlined),
-                    ),
-                  ),
-                ],
+                ),
               ),
-            ),
+            ],
           ),
         );
 
@@ -183,23 +166,22 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       body: Column(
         children: [
           header(),
-          const Divider(height: 1),
           Expanded(child: IndexedStack(index: index, children: pages)),
         ],
       ),
-      bottomNavigationBar: _WebStyleBottomBar(
+      bottomNavigationBar: _AlinBottomBar(
         selectedPage: index,
         cartCount: c.cartCount,
         onHome: () => setState(() => index = 0),
         onCart: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CartScreen())),
         onFavorites: () => setState(() => index = 1),
         onTracking: () => setState(() => index = 2),
-        onOptions: () => setState(() => index = 3),
-        homeLabel: c.tr('المتجر', ku: 'فرۆشگا', en: 'Store'),
+        onAccount: () => setState(() => index = 3),
+        homeLabel: c.tr('الرئيسية', ku: 'سەرەکی', en: 'Home'),
         cartLabel: c.tr('السلة', ku: 'سەبەتە', en: 'Cart'),
         favoritesLabel: c.tr('المفضلة', ku: 'دڵخوازەکان', en: 'Favorites'),
         trackingLabel: c.tr('التتبع', ku: 'بەدواداچوون', en: 'Tracking'),
-        optionsLabel: c.tr('خيارات', ku: 'هەڵبژاردەکان', en: 'Options'),
+        accountLabel: c.tr('حسابي', ku: 'هەژمارەکەم', en: 'Account'),
       ),
     );
   }
@@ -217,13 +199,10 @@ class _HeaderAction extends StatelessWidget {
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: Theme.of(context).colorScheme.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(13),
-          side: BorderSide(color: Theme.of(context).dividerColor),
-        ),
+        color: Colors.white.withValues(alpha: .14),
+        borderRadius: BorderRadius.circular(14),
         child: InkWell(
-          borderRadius: BorderRadius.circular(13),
+          borderRadius: BorderRadius.circular(14),
           onTap: onPressed,
           child: SizedBox(width: 44, height: 44, child: Center(child: child)),
         ),
@@ -232,96 +211,101 @@ class _HeaderAction extends StatelessWidget {
   }
 }
 
-class _WebStyleBottomBar extends StatelessWidget {
+/// Bottom bar from the approved design: four drawn icons and a raised orange
+/// cart button in the middle.
+class _AlinBottomBar extends StatelessWidget {
   final int selectedPage;
   final int cartCount;
   final VoidCallback onHome;
   final VoidCallback onCart;
   final VoidCallback onFavorites;
   final VoidCallback onTracking;
-  final VoidCallback onOptions;
+  final VoidCallback onAccount;
   final String homeLabel;
   final String cartLabel;
   final String favoritesLabel;
   final String trackingLabel;
-  final String optionsLabel;
+  final String accountLabel;
 
-  const _WebStyleBottomBar({
+  const _AlinBottomBar({
     required this.selectedPage,
     required this.cartCount,
     required this.onHome,
     required this.onCart,
     required this.onFavorites,
     required this.onTracking,
-    required this.onOptions,
+    required this.onAccount,
     required this.homeLabel,
     required this.cartLabel,
     required this.favoritesLabel,
     required this.trackingLabel,
-    required this.optionsLabel,
+    required this.accountLabel,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Theme.of(context).colorScheme.surface,
-      elevation: 18,
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final grey = dark ? '#8EA0BC' : '#8494AD';
+    final page = Theme.of(context).scaffoldBackgroundColor;
+    return Container(
+      color: page,
       child: SafeArea(
         top: false,
-        child: Container(
-          height: 68,
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-          decoration: BoxDecoration(
-            border: Border(top: BorderSide(color: Theme.of(context).dividerColor)),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: _BottomItem(
-                  label: homeLabel,
-                  icon: Icons.storefront_outlined,
-                  selectedIcon: Icons.storefront_rounded,
-                  selected: selectedPage == 0,
-                  onTap: onHome,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+          child: SizedBox(
+            height: 74,
+            child: Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.bottomCenter,
+              children: [
+                Container(
+                  height: 64,
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surface,
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(color: Theme.of(context).dividerColor),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(child: _BottomItem(label: homeLabel, svg: AlinIcons.home(selectedPage == 0, grey), selected: selectedPage == 0, onTap: onHome)),
+                      Expanded(child: _BottomItem(label: favoritesLabel, svg: AlinIcons.favorite(selectedPage == 1, grey), selected: selectedPage == 1, onTap: onFavorites)),
+                      const Expanded(child: SizedBox()),
+                      Expanded(child: _BottomItem(label: trackingLabel, svg: AlinIcons.tracking(selectedPage == 2, grey), selected: selectedPage == 2, onTap: onTracking)),
+                      Expanded(child: _BottomItem(label: accountLabel, svg: AlinIcons.account(selectedPage == 3, grey), selected: selectedPage == 3, onTap: onAccount)),
+                    ],
+                  ),
                 ),
-              ),
-              Expanded(
-                child: _BottomItem(
-                  label: cartLabel,
-                  icon: Icons.shopping_bag_outlined,
-                  selectedIcon: Icons.shopping_bag,
-                  badge: cartCount,
-                  onTap: onCart,
+                Positioned(
+                  top: -10,
+                  child: GestureDetector(
+                    onTap: onCart,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 58,
+                          height: 58,
+                          decoration: BoxDecoration(
+                            color: AlinTheme.orange,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: page, width: 5),
+                          ),
+                          child: Badge(
+                            isLabelVisible: cartCount > 0,
+                            alignment: AlignmentDirectional.topEnd,
+                            backgroundColor: AlinTheme.blue,
+                            label: Text(cartCount > 99 ? '99+' : '$cartCount', style: const TextStyle(fontWeight: FontWeight.w800)),
+                            child: Center(child: AlinSvg(AlinIcons.bag('#3A2400'), size: 24)),
+                          ),
+                        ),
+                        Text(cartLabel, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AlinTheme.onOrange)),
+                      ],
+                    ),
+                  ),
                 ),
-              ),
-              Expanded(
-                child: _BottomItem(
-                  label: favoritesLabel,
-                  icon: Icons.favorite_border_rounded,
-                  selectedIcon: Icons.favorite_rounded,
-                  selected: selectedPage == 1,
-                  onTap: onFavorites,
-                ),
-              ),
-              Expanded(
-                child: _BottomItem(
-                  label: trackingLabel,
-                  icon: Icons.local_shipping_outlined,
-                  selectedIcon: Icons.local_shipping_rounded,
-                  selected: selectedPage == 2,
-                  onTap: onTracking,
-                ),
-              ),
-              Expanded(
-                child: _BottomItem(
-                  label: optionsLabel,
-                  icon: Icons.tune_rounded,
-                  selectedIcon: Icons.tune_rounded,
-                  selected: selectedPage == 3,
-                  onTap: onOptions,
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -331,59 +315,44 @@ class _WebStyleBottomBar extends StatelessWidget {
 
 class _BottomItem extends StatelessWidget {
   final String label;
-  final IconData icon;
-  final IconData selectedIcon;
+  final String svg;
   final bool selected;
-  final int badge;
   final VoidCallback onTap;
 
-  const _BottomItem({
-    required this.label,
-    required this.icon,
-    required this.selectedIcon,
-    required this.onTap,
-    this.selected = false,
-    this.badge = 0,
-  });
+  const _BottomItem({required this.label, required this.svg, required this.onTap, this.selected = false});
 
   @override
   Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final primary = Theme.of(context).colorScheme.primary;
     return InkWell(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(16),
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 42,
-              height: 30,
-              decoration: BoxDecoration(
-                color: selected ? (Theme.of(context).brightness == Brightness.dark ? const Color(0xFF173E60) : const Color(0xFFE8F1FB)) : Colors.transparent,
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: Center(
-                child: Badge(
-                  isLabelVisible: badge > 0,
-                  label: Text(badge > 99 ? '99+' : '$badge'),
-                  child: Icon(selected ? selectedIcon : icon, size: 22, color: selected ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurfaceVariant),
-                ),
-              ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            width: 46,
+            height: 30,
+            decoration: BoxDecoration(
+              color: selected ? (dark ? const Color(0xFF1C3A6E) : AlinTheme.softBlue) : Colors.transparent,
+              borderRadius: BorderRadius.circular(12),
             ),
-            const SizedBox(height: 1),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: selected ? FontWeight.w900 : FontWeight.w700,
-                color: selected ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
+            child: Center(child: AlinSvg(svg, size: 23)),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+              color: selected ? primary : Theme.of(context).colorScheme.onSurfaceVariant,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
