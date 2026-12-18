@@ -299,6 +299,10 @@ class _BusinessLoginViewState extends State<BusinessLoginView> {
             const SizedBox(height: 14),
             _label('كلمة المرور'),
             Focus(
+              // Only listens for keys to spot Caps Lock; never takes focus,
+              // so Tab goes straight from the user name to the password.
+              canRequestFocus: false,
+              skipTraversal: true,
               onKeyEvent: (_, _) {
                 _checkCaps();
                 return KeyEventResult.ignored;
@@ -314,7 +318,6 @@ class _BusinessLoginViewState extends State<BusinessLoginView> {
                 textInputAction: TextInputAction.done,
                 onSubmitted: (_) => widget.onSubmit(),
                 decoration: InputDecoration(
-                  hintText: '••••••••',
                   prefixIcon: const Icon(Icons.lock_outline_rounded),
                   suffixIcon: IconButton(
                     tooltip: obscure ? 'إظهار كلمة المرور' : 'إخفاء كلمة المرور',

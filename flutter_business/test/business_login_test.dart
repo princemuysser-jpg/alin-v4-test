@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:alin_business/core/business_login_error.dart';
 import 'package:alin_business/widgets/business_login_view.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -117,6 +118,19 @@ void main() {
       final events = await pump(tester, const Size(390, 844), busy: true);
       expect(find.text('دا نسجّل دخولك…'), findsOneWidget);
       await tester.tap(find.byType(FilledButton), warnIfMissed: false);
+      expect(events, isEmpty);
+    });
+
+    testWidgets('Tab moves from user name to password', (tester) async {
+      final events = await pump(tester, const Size(1440, 900));
+      await tester.tap(find.byType(TextField).at(0));
+      await tester.pump();
+      await tester.enterText(find.byType(TextField).at(0), 'muysser');
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      final focused = FocusManager.instance.primaryFocus;
+      final passwordField = tester.widget<TextField>(find.byType(TextField).at(1));
+      expect(focused, passwordField.focusNode);
       expect(events, isEmpty);
     });
 
