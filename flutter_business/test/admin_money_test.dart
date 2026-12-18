@@ -305,7 +305,10 @@ void main() {
         await tester.tap(find.text('راجعها'));
         expect(events, ['booklets']);
 
-        await tester.tap(find.widgetWithText(ChoiceChip, 'منشورة'));
+        final chip = find.widgetWithText(ChoiceChip, 'منشورة');
+        await tester.ensureVisible(chip);
+        await tester.pumpAndSettle();
+        await tester.tap(chip);
         await tester.pumpAndSettle();
         expect(find.text('ملزمة الفيزياء'), findsNothing);
         expect(find.textContaining('ملزمة الرياضيات'), findsOneWidget);
