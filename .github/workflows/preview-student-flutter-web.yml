@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: preview-student-flutter-web-${{ github.ref }}
@@ -93,9 +93,16 @@ jobs:
         working-directory: flutter_app
         run: flutter build web --release --no-pub --base-href /store/ --no-web-resources-cdn
 
-      - name: Upload preview build
-        uses: actions/upload-artifact@v4
-        with:
-          name: store-web-preview
-          path: flutter_app/build/web
-          retention-days: 5
+      - name: Keep preview build on its own branch (never published)
+        run: |
+          set -euo pipefail
+          src="$GITHUB_WORKSPACE/flutter_app/build/web"
+          work="$(mktemp -d)"
+          cd "$work"
+          git init -q
+          git checkout -q -b preview/store-web
+          mkdir -p store && cp -a "$src/." store/
+          printf '%s\n' "Preview of $GITHUB_REF_NAME at $GITHUB_SHA" > store/preview.txt
+          git add store
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -q -m "preview: student store web from $GITHUB_REF_NAME"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:preview/store-web
