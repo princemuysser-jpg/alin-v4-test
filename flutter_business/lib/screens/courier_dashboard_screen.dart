@@ -2,6 +2,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/services.dart';
+import '../core/business_format.dart';
+import '../core/courier_flow.dart';
 import '../core/courier_navigation.dart';
 import '../data/business_courier_repository.dart';
 import '../data/business_finance_repository.dart';
@@ -10,6 +12,8 @@ import '../data/business_repository.dart';
 import '../models/business_account.dart';
 import '../widgets/business_brand.dart';
 import '../widgets/business_app_mark.dart';
+import '../widgets/courier_home_view.dart';
+import '../widgets/courier_order_card.dart';
 import '../widgets/grouped_order_receipt_list.dart';
 import 'business_notifications_screen.dart';
 import 'business_party_finance_screen.dart';
@@ -90,7 +94,7 @@ class _CourierDashboardScreenState extends State<CourierDashboardScreen> {
   }
 
   num number(dynamic value) => num.tryParse('$value') ?? 0;
-  String money(dynamic value) => '${number(value).round()} د.ع';
+  String money(dynamic value) => BusinessFormat.money(value);
 
   String _groupKey(Map<String, dynamic> row) {
     final group = '${row['checkout_group_id'] ?? ''}'.trim();
@@ -156,10 +160,15 @@ class _CourierDashboardScreenState extends State<CourierDashboardScreen> {
       error = null;
     });
     try {
-      final values = await Future.wait([
-        widget.repository.courierGroupedOrderRows(widget.account.id),
-        widget.repository.courierProfile(),
-      ]);
+      final rows = await widget.repository.courierGroupedOrderRows(
+        widget.account.id,
+      );
+      Map<String, dynamic> profile = {};
+      try {
+        profile = await widget.repository.courierProfile();
+      } catch (_) {
+        // Orders stay usable even if the courier profile cannot be read.
+      }
       Map<String, dynamic> finance = {};
       try {
         finance = await widget.repository.financePartySummaryV2(
@@ -176,14 +185,13 @@ class _CourierDashboardScreenState extends State<CourierDashboardScreen> {
         // Notifications must not block the courier dashboard.
       }
       if (!mounted) return;
-      final profile = Map<String, dynamic>.from(values[1] as Map);
       final rawAreas = profile['areas'];
       final areas = rawAreas is List
           ? rawAreas.map((e) => '$e'.trim()).where((e) => e.isNotEmpty).toList()
           : <String>[];
       setState(() {
-        orderRows = (values[0] as List).cast<Map<String, dynamic>>();
-        availability = '${profile['availability'] ?? 'available'}';
+        orderRows = rows;
+        availability = '${profile['availability'] ?? availability}';
         courierArea = '${profile['area'] ?? ''}'.trim();
         courierAreas = areas;
         financeSummary = finance;
@@ -287,21 +295,7 @@ class _CourierDashboardScreenState extends State<CourierDashboardScreen> {
         .length;
   }
 
-  String statusLabel(String status) => switch (status) {
-    'available' => 'متاح',
-    'busy' => 'مشغول',
-    'offline' => 'خارج الخدمة',
-    'new' => 'جديد',
-    'pending' || 'pending_admin' => 'بانتظار التعيين',
-    'assigned' => 'بانتظار القبول',
-    'accepted' => 'مقبول',
-    'picked_up' => 'تم استلام الطلب',
-    'out_for_delivery' || 'out_delivery' => 'في الطريق',
-    'completed' || 'delivered' => 'تم التسليم',
-    'cancelled' => 'ملغي',
-    'rejected' => 'مرفوض',
-    _ => status,
-  };
+  String statusLabel(String status) => CourierFlow.label(status);
 
   Future<void> setAvailability(String value) async {
     try {
@@ -749,7 +743,6 @@ class _CourierDashboardScreenState extends State<CourierDashboardScreen> {
         'processing',
       }.contains(status);
     }).length;
-    final completed = grouped.where(isDone).length;
     final today = DateTime.now();
     final deliveredToday = grouped.where((o) {
       if (!isDone(o)) return false;
@@ -763,9 +756,6 @@ class _CourierDashboardScreenState extends State<CourierDashboardScreen> {
     final profit = grouped
         .where(isDone)
         .fold<num>(0, (sum, o) => sum + number(o['_courier_fee']));
-    final debt = number(
-      financeSummary['remaining'] ?? financeSummary['debt_total'],
-    );
     final desktop = MediaQuery.sizeOf(context).width >= 1020;
     return Scaffold(
       backgroundColor: BusinessBrand.background,
@@ -909,229 +899,9 @@ class _CourierDashboardScreenState extends State<CourierDashboardScreen> {
                   vertical: desktop ? 28 : 16,
                 ),
                 children: [
-                  if (filter != 'receipts') ...[
+                  if (filter != 'receipts' && filter != 'home') ...[
                     _courierSectionHeader(),
                     const SizedBox(height: 17),
-                  ],
-                  if (filter == 'home') ...[
-            Container(
-              clipBehavior: Clip.antiAlias,
-              decoration: BoxDecoration(
-                gradient: BusinessBrand.heroGradient,
-                borderRadius: BorderRadius.circular(26),
-                boxShadow: [
-                  BoxShadow(
-                    color: BusinessBrand.navy.withValues(alpha: .16),
-                    blurRadius: 24,
-                    offset: const Offset(0, 10),
-                  ),
-                ],
-              ),
-              child: Stack(
-                children: [
-                  Positioned(
-                    left: -26,
-                    top: -34,
-                    child: Container(
-                      width: 120,
-                      height: 120,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Colors.white.withValues(alpha: .06),
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    right: -18,
-                    bottom: -45,
-                    child: Container(
-                      width: 145,
-                      height: 145,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: BusinessBrand.teal.withValues(alpha: .18),
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: LayoutBuilder(
-                      builder: (context, heroConstraints) {
-                        final compactHero = heroConstraints.maxWidth < 760;
-                        final details = Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'مرحباً ${widget.account.name}',
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w900,
-                                fontSize: 25,
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            const Text(
-                              'طلباتك وتوصيلاتك ووصولاتك بمكان واحد',
-                              style: TextStyle(
-                                color: Colors.white70,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            if (courierArea.isNotEmpty ||
-                                courierAreas.isNotEmpty) ...[
-                              const SizedBox(height: 6),
-                              Text(
-                                'مناطق العمل: ${[courierArea, ...courierAreas].where((e) => e.isNotEmpty).toSet().length} منطقة',
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ],
-                            const SizedBox(height: 11),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: [
-                                ChoiceChip(
-                                  label: const Text('متاح'),
-                                  selected: availability == 'available',
-                                  onSelected: (_) =>
-                                      setAvailability('available'),
-                                ),
-                                ChoiceChip(
-                                  label: const Text('مشغول'),
-                                  selected: availability == 'busy',
-                                  onSelected: (_) => setAvailability('busy'),
-                                ),
-                                ChoiceChip(
-                                  label: const Text('خارج الخدمة'),
-                                  selected: availability == 'offline',
-                                  onSelected: (_) => setAvailability('offline'),
-                                ),
-                              ],
-                            ),
-                          ],
-                        );
-
-                        final icon = Container(
-                          width: 54,
-                          height: 54,
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: .14),
-                            borderRadius: BorderRadius.circular(17),
-                          ),
-                          child: const Icon(
-                            Icons.delivery_dining_rounded,
-                            color: Colors.white,
-                            size: 31,
-                          ),
-                        );
-
-                        if (compactHero) {
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              icon,
-                              const SizedBox(height: 12),
-                              details,
-                            ],
-                          );
-                        }
-
-                        return Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            icon,
-                            const SizedBox(width: 13),
-                            Expanded(child: details),
-                          ],
-                        );
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final columns = constraints.maxWidth >= 1040
-                    ? 3
-                    : constraints.maxWidth >= 520
-                    ? 2
-                    : 1;
-                final gap = 10.0;
-                final width =
-                    (constraints.maxWidth - (gap * (columns - 1))) / columns;
-                return Wrap(
-                  spacing: gap,
-                  runSpacing: gap,
-                  children: [
-                    SizedBox(
-                      width: width,
-                      child: _Metric(
-                        label: 'طلبات جديدة',
-                        value: '$newCount',
-                        icon: Icons.fiber_new_rounded,
-                        accent: BusinessBrand.orange,
-                      ),
-                    ),
-                    SizedBox(
-                      width: width,
-                      child: _Metric(
-                        label: 'قيد التوصيل',
-                        value: '$inDeliveryCount',
-                        icon: Icons.delivery_dining_rounded,
-                        accent: BusinessBrand.navy2,
-                      ),
-                    ),
-                    SizedBox(
-                      width: width,
-                      child: _Metric(
-                        label: 'تم التسليم اليوم',
-                        value: '$deliveredToday',
-                        icon: Icons.today_rounded,
-                        accent: BusinessBrand.teal,
-                      ),
-                    ),
-                    SizedBox(
-                      width: width,
-                      child: _Metric(
-                        label: 'كل المكتملة',
-                        value: '$completed',
-                        icon: Icons.task_alt_rounded,
-                        accent: BusinessBrand.teal,
-                      ),
-                    ),
-                    SizedBox(
-                      width: width,
-                      child: _Metric(
-                        label: 'أجرة التوصيل',
-                        value: money(profit),
-                        icon: Icons.account_balance_wallet_rounded,
-                        accent: BusinessBrand.navy,
-                      ),
-                    ),
-                    SizedBox(
-                      width: width,
-                      child: _Metric(
-                        label: 'ذمتي للإدارة',
-                        value: money(debt),
-                        icon: Icons.account_balance_rounded,
-                        accent: BusinessBrand.orange,
-                      ),
-                    ),
-                  ],
-                );
-              },
-            ),
                   ],
                   const SizedBox(height: 14),
             if (loading)
@@ -1156,7 +926,13 @@ class _CourierDashboardScreenState extends State<CourierDashboardScreen> {
                 ),
               )
             else if (filter == 'home')
-              _homeCenter(grouped)
+              _home(
+                grouped,
+                waiting: newCount,
+                onTheWay: inDeliveryCount,
+                deliveredToday: deliveredToday,
+                earned: profit,
+              )
             else if (filter == 'receipts')
               _receiptCenter(grouped)
             else ...[
@@ -1226,126 +1002,89 @@ class _CourierDashboardScreenState extends State<CourierDashboardScreen> {
     setState(() => filter = value);
   }
 
-  Widget _homeCenter(List<Map<String, dynamic>> grouped) {
-    final current = grouped.where((order) => !isClosed(order)).take(5).toList();
+  Widget _home(
+    List<Map<String, dynamic>> grouped, {
+    required int waiting,
+    required int onTheWay,
+    required int deliveredToday,
+    required num earned,
+  }) {
+    final open = grouped.where((o) => !isClosed(o)).toList()
+      ..sort((a, b) {
+        final u = CourierFlow.urgency('${a['status']}')
+            .compareTo(CourierFlow.urgency('${b['status']}'));
+        if (u != 0) return u;
+        return areaPriority(a).compareTo(areaPriority(b));
+      });
+    return CourierHomeView(
+      name: widget.account.name,
+      availability: availability,
+      onAvailability: setAvailability,
+      owed: financeSummary.isEmpty
+          ? null
+          : number(financeSummary['remaining'] ?? financeSummary['debt_total']),
+      earned: earned,
+      waiting: waiting,
+      onTheWay: onTheWay,
+      deliveredToday: deliveredToday,
+      current: open.take(3).map(orderCard).toList(),
+      openCount: open.length,
+      onOpenOrders: () => _selectCourierTab('active'),
+      onOpenAccount: () => _selectCourierTab('finance'),
+    );
+  }
 
-    final ordersCard = Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: BusinessBrand.border),
-        boxShadow: [
-          BoxShadow(
-            color: BusinessBrand.navy.withValues(alpha: .05),
-            blurRadius: 14,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'طلبات تحتاج متابعة',
-                  style: TextStyle(
-                    color: BusinessBrand.navy,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ),
-              TextButton.icon(
-                onPressed: () => setState(() => filter = 'active'),
-                icon: const Icon(Icons.arrow_back_rounded, size: 17),
-                label: const Text('عرض الكل'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          if (current.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 18),
-              child: Text('لا توجد طلبات حالياً'),
-            )
-          else
-            ...current.map((order) {
-              final accent = _courierStatusColor(
-                '${order['status'] ?? ''}',
-              );
-              return Container(
-                margin: const EdgeInsets.only(bottom: 7),
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: .045),
-                  borderRadius: BorderRadius.circular(13),
-                  border: Border.all(
-                    color: accent.withValues(alpha: .13),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: accent.withValues(alpha: .10),
-                        borderRadius: BorderRadius.circular(11),
-                      ),
-                      child: Icon(
-                        Icons.delivery_dining_rounded,
-                        color: accent,
-                        size: 20,
-                      ),
-                    ),
-                    const SizedBox(width: 9),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'طلب #${order['order_number'] ?? order['id'] ?? '—'}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: BusinessBrand.navy,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '${order['delivery_area'] ?? '—'} • ${order['_item_count'] ?? 1} مادة',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: BusinessBrand.muted,
-                              fontSize: 11.5,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 7),
-                    Text(
-                      statusLabel('${order['status'] ?? ''}'),
-                      style: TextStyle(
-                        color: accent,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            }),
-        ],
+  Widget orderCard(Map<String, dynamic> order) {
+    final key = '${order['_group_key'] ?? order['id']}';
+    final target = CourierNavigationTarget.fromOrder(order);
+    final phone = '${order['student_phone'] ?? ''}';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: CourierOrderCard(
+        key: ValueKey(key),
+        order: order,
+        busy: busyOrders.contains(key),
+        inArea: areaPriority(order) != 1,
+        hasLocation: target.hasDestination,
+        onStep: (step) => _runStep(order, step),
+        onReject: () => reject(order),
+        onCall: () => openPhone(phone),
+        onWhatsApp: () => openWhatsApp(phone),
+        onMap: () => openMap(order),
+        onWaze: () => openMap(order, useWaze: true),
+        onNote: () => sendNote(order),
+        onCopyLocation: () => copyDeliveryCoordinates(order),
       ),
     );
+  }
 
-    return ordersCard;
+  Future<void> _runStep(Map<String, dynamic> order, CourierStep step) async {
+    if (step.finishes) {
+      final amount = money(order['_group_total'] ?? order['total']);
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('تأكيد التسليم'),
+          content: Text(
+            'سلّمت الطلب ${order['order_number'] ?? ''} للطالب ${order['student_name'] ?? ''} '
+            'واستلمت منه $amount؟\nبعد التأكيد يضاف المبلغ لذمتك للإدارة.',
+            style: const TextStyle(height: 1.6),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('لا، بعد'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('نعم، سلّمت'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true) return;
+    }
+    await transition(order, step.nextStatus);
   }
 
   Widget _receiptCenter(List<Map<String, dynamic>> grouped) {
@@ -1711,670 +1450,6 @@ class _CourierDashboardScreenState extends State<CourierDashboardScreen> {
     );
   }
 
-  Color _courierStatusColor(String status) => switch (status) {
-    'assigned' || 'new' || 'pending' || 'pending_admin' =>
-      BusinessBrand.orange,
-    'accepted' => const Color(0xFF7C3AED),
-    'picked_up' => const Color(0xFF0088FF),
-    'out_for_delivery' || 'out_delivery' => BusinessBrand.teal,
-    'completed' || 'delivered' => const Color(0xFF16A34A),
-    'cancelled' || 'rejected' => const Color(0xFFE11D48),
-    _ => BusinessBrand.navy,
-  };
-
-  Widget orderCard(Map<String, dynamic> order) {
-    final status = '${order['status'] ?? 'assigned'}';
-    final id = '${order['id']}';
-    final key = '${order['_group_key'] ?? id}';
-    final busy = busyOrders.contains(key);
-    final phone = '${order['student_phone'] ?? ''}';
-    final pickup = '${order['pickup_source_label'] ?? ''}'.trim();
-    final preferred = areaPriority(order) == 0;
-    final items = (order['_items'] as List? ?? const <dynamic>[])
-        .cast<Map<String, dynamic>>();
-    final itemCount = number(order['_item_count']).toInt();
-    final qtyCount = number(order['_qty_count']).toInt();
-    final mixedStatus = order['_mixed_status'] == true;
-    final accent = _courierStatusColor(status);
-    final gps = CourierNavigationTarget.fromOrder(order);
-
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      elevation: 0,
-      color: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: accent.withValues(alpha: .22)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(
-                    color: accent.withValues(alpha: .10),
-                    borderRadius: BorderRadius.circular(13),
-                  ),
-                  child: Icon(
-                    Icons.delivery_dining_rounded,
-                    color: accent,
-                    size: 25,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'طلب #${order['order_number'] ?? id}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: BusinessBrand.navy,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        itemCount > 1
-                            ? '$itemCount مواد • $qtyCount قطعة/نسخة'
-                            : '${order['title'] ?? 'طلب توصيل'}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: BusinessBrand.muted,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: accent.withValues(alpha: .10),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: accent.withValues(alpha: .22),
-                        ),
-                      ),
-                      child: Text(
-                        mixedStatus ? 'حالة غير موحدة' : statusLabel(status),
-                        style: TextStyle(
-                          color: accent,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                    ),
-                    if (preferred) ...[
-                      const SizedBox(height: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: BusinessBrand.teal.withValues(alpha: .09),
-                          borderRadius: BorderRadius.circular(9),
-                        ),
-                        child: const Text(
-                          'ضمن منطقتك',
-                          style: TextStyle(
-                            color: BusinessBrand.teal,
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(11),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
-                borderRadius: BorderRadius.circular(13),
-              ),
-              child: Column(
-                children: [
-                  _courierInfoLine(
-                    Icons.person_rounded,
-                    'الطالب',
-                    '${order['student_name'] ?? '—'}',
-                  ),
-                  const SizedBox(height: 7),
-                  _courierInfoLine(
-                    Icons.phone_rounded,
-                    'الهاتف',
-                    phone.isEmpty ? '—' : phone,
-                  ),
-                  const SizedBox(height: 7),
-                  _courierInfoLine(
-                    Icons.location_on_rounded,
-                    'المنطقة',
-                    '${order['delivery_area'] ?? '—'}',
-                  ),
-                  const SizedBox(height: 7),
-                  _courierInfoLine(
-                    Icons.flag_rounded,
-                    'نقطة دالة',
-                    '${order['delivery_landmark'] ?? '—'}',
-                  ),
-                  const SizedBox(height: 7),
-                  _courierInfoLine(
-                    Icons.gps_fixed_rounded,
-                    'دقة الموقع',
-                    gps.qualityLabel,
-                  ),
-                  if (pickup.isNotEmpty) ...[
-                    const SizedBox(height: 7),
-                    _courierInfoLine(
-                      Icons.inventory_2_rounded,
-                      'الاستلام من',
-                      pickup,
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            if (items.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(11),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
-                  borderRadius: BorderRadius.circular(13),
-                  border: Border.all(color: const Color(0xFFEEF2F6)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'مواد الطلب',
-                      style: TextStyle(
-                        color: BusinessBrand.navy,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    const SizedBox(height: 7),
-                    ...items.take(4).map((item) {
-                      final qty = number(item['qty'] ?? 1).toInt();
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 5),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                '• ${item['title'] ?? 'مادة'} × $qty',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Color(0xFF475467),
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              money(item['total']),
-                              style: const TextStyle(
-                                color: BusinessBrand.navy,
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w900,
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    }),
-                    if (items.length > 4)
-                      Text(
-                        '+ ${items.length - 4} مواد أخرى',
-                        style: TextStyle(
-                          color: accent,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-            const SizedBox(height: 10),
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final columns = constraints.maxWidth >= 650 ? 3 : 1;
-                final gap = 8.0;
-                final width = columns == 1
-                    ? constraints.maxWidth
-                    : (constraints.maxWidth - gap * (columns - 1)) / columns;
-                return Wrap(
-                  spacing: gap,
-                  runSpacing: gap,
-                  children: [
-                    SizedBox(
-                      width: width,
-                      child: _courierAmountCard(
-                        'المبلغ المطلوب',
-                        money(order['_group_total']),
-                        Icons.payments_rounded,
-                        const Color(0xFFFF7A00),
-                      ),
-                    ),
-                    SizedBox(
-                      width: width,
-                      child: _courierAmountCard(
-                        'توصيل الطالب',
-                        money(order['_delivery_fee']),
-                        Icons.local_shipping_rounded,
-                        const Color(0xFF0088FF),
-                      ),
-                    ),
-                    SizedBox(
-                      width: width,
-                      child: _courierAmountCard(
-                        'أجرة المندوب',
-                        money(order['_courier_fee']),
-                        Icons.account_balance_wallet_rounded,
-                        const Color(0xFF16A34A),
-                      ),
-                    ),
-                  ],
-                );
-              },
-            ),
-            if ('${order['delivery_note'] ?? ''}'.trim().isNotEmpty) ...[
-              const SizedBox(height: 10),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(11),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFF4E5),
-                  borderRadius: BorderRadius.circular(13),
-                  border: Border.all(color: const Color(0xFFFFD9A3)),
-                ),
-                child: Text(
-                  'ملاحظتك: ${order['delivery_note']}',
-                  style: const TextStyle(
-                    color: Color(0xFF8A4B08),
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-            ],
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                if (phone.isNotEmpty)
-                  OutlinedButton.icon(
-                    onPressed: () => openPhone(phone),
-                    icon: const Icon(Icons.call_rounded),
-                    label: const Text('اتصال'),
-                  ),
-                if (phone.isNotEmpty)
-                  OutlinedButton.icon(
-                    onPressed: () => openWhatsApp(phone),
-                    icon: const Icon(Icons.chat_rounded),
-                    label: const Text('واتساب'),
-                  ),
-                OutlinedButton.icon(
-                  onPressed: () => openMap(order),
-                  icon: const Icon(Icons.map_rounded),
-                  label: const Text('Google Maps'),
-                ),
-                if (gps.wazeUrl != null)
-                  OutlinedButton.icon(
-                    onPressed: () => openMap(order, useWaze: true),
-                    icon: const Icon(Icons.directions_car_filled_rounded),
-                    label: const Text('Waze'),
-                  ),
-                if (gps.hasCoordinates)
-                  OutlinedButton.icon(
-                    onPressed: () => copyDeliveryCoordinates(order),
-                    icon: const Icon(Icons.copy_rounded),
-                    label: const Text('نسخ الإحداثيات'),
-                  ),
-                if (!isClosed(order))
-                  OutlinedButton.icon(
-                    onPressed: () => sendNote(order),
-                    icon: const Icon(Icons.note_alt_rounded),
-                    label: const Text('ملاحظة'),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 11),
-            _courierProgressBar(status),
-            const SizedBox(height: 10),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: accent.withValues(alpha: .05),
-                borderRadius: BorderRadius.circular(13),
-                border: Border.all(color: accent.withValues(alpha: .12)),
-              ),
-              child: mixedStatus
-                  ? const Text(
-                      'هذا طلب قديم بحالات مواد مختلفة؛ وحّد حالاته من الإدارة قبل متابعة التوصيل.',
-                      style: TextStyle(
-                        color: Color(0xFFE11D48),
-                        fontWeight: FontWeight.w800,
-                      ),
-                    )
-                  : busy
-                  ? LinearProgressIndicator(color: accent)
-                  : _actions(order, status),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _courierInfoLine(
-    IconData icon,
-    String label,
-    String value, {
-    Color? valueColor,
-  }) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, size: 18, color: const Color(0xFF667085)),
-        const SizedBox(width: 8),
-        SizedBox(
-          width: 92,
-          child: Text(
-            label,
-            style: const TextStyle(
-              color: Color(0xFF667085),
-              fontSize: 11.5,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-        Expanded(
-          child: Text(
-            value,
-            style: TextStyle(
-              color: valueColor ?? const Color(0xFF143B68),
-              fontSize: 12.5,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _courierAmountCard(
-    String label,
-    String value,
-    IconData icon,
-    Color accent,
-  ) {
-    return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(13),
-        border: Border.all(color: accent.withValues(alpha: .18)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: accent.withValues(alpha: .09),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, color: accent, size: 18),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: const TextStyle(
-                    color: Color(0xFF667085),
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  value,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Color(0xFF143B68),
-                    fontSize: 13,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _actions(Map<String, dynamic> order, String status) {
-    if (['assigned', 'new', 'pending', 'pending_admin'].contains(status)) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          FilledButton.icon(
-            style: FilledButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              textStyle: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-            onPressed: () => transition(order, 'accepted'),
-            icon: const Icon(Icons.check_circle_rounded),
-            label: const Text('قبول الطلب والبدء'),
-          ),
-          const SizedBox(height: 7),
-          OutlinedButton.icon(
-            onPressed: () => reject(order),
-            icon: const Icon(Icons.close_rounded),
-            label: const Text('رفض الطلب'),
-          ),
-        ],
-      );
-    }
-    if (status == 'accepted') {
-      return SizedBox(
-        width: double.infinity,
-        child: FilledButton.icon(
-          style: FilledButton.styleFrom(
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            textStyle: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-          onPressed: () => transition(order, 'picked_up'),
-          icon: const Icon(Icons.inventory_2_rounded),
-          label: const Text('استلمت الطلب بالكامل'),
-        ),
-      );
-    }
-    if (status == 'picked_up') {
-      return SizedBox(
-        width: double.infinity,
-        child: FilledButton.icon(
-          style: FilledButton.styleFrom(
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            textStyle: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-          onPressed: () => transition(order, 'out_for_delivery'),
-          icon: const Icon(Icons.delivery_dining_rounded),
-          label: const Text('بدء التوصيل للطالب'),
-        ),
-      );
-    }
-    if (['out_for_delivery', 'out_delivery'].contains(status)) {
-      return SizedBox(
-        width: double.infinity,
-        child: FilledButton.icon(
-          style: FilledButton.styleFrom(
-            backgroundColor: const Color(0xFF16A34A),
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            textStyle: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-          onPressed: () => transition(order, 'completed'),
-          icon: const Icon(Icons.done_all_rounded),
-          label: const Text('تم التسليم واستلام المبلغ'),
-        ),
-      );
-    }
-    return const SizedBox.shrink();
-  }
-
-  Widget _courierProgressBar(String status) {
-    final steps = <(String, String, IconData)>[
-      ('accepted', 'مقبول', Icons.check_circle_rounded),
-      ('picked_up', 'مستلم', Icons.inventory_2_rounded),
-      ('out_for_delivery', 'بالطريق', Icons.delivery_dining_rounded),
-      ('completed', 'تم التسليم', Icons.done_all_rounded),
-    ];
-
-    int currentIndex = switch (status) {
-      'assigned' || 'new' || 'pending' || 'pending_admin' => -1,
-      'accepted' => 0,
-      'picked_up' => 1,
-      'out_for_delivery' || 'out_delivery' => 2,
-      'completed' || 'delivered' => 3,
-      _ => -1,
-    };
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 10),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(13),
-        border: Border.all(color: const Color(0xFFEEF2F6)),
-      ),
-      child: Row(
-        children: [
-          for (var i = 0; i < steps.length; i++) ...[
-            Expanded(
-              child: Column(
-                children: [
-                  Container(
-                    width: 31,
-                    height: 31,
-                    decoration: BoxDecoration(
-                      color: i <= currentIndex
-                          ? const Color(0xFF143B68)
-                          : const Color(0xFFE8EEF5),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      steps[i].$3,
-                      size: 16,
-                      color: i <= currentIndex
-                          ? Colors.white
-                          : const Color(0xFF98A2B3),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    steps[i].$2,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: i <= currentIndex
-                          ? const Color(0xFF143B68)
-                          : const Color(0xFF98A2B3),
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (i != steps.length - 1)
-              Container(
-                width: 18,
-                height: 2,
-                color: i < currentIndex
-                    ? const Color(0xFF143B68)
-                    : const Color(0xFFD6DFE9),
-              ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _line(IconData icon, String label, String value) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 4),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, size: 18, color: Colors.grey.shade600),
-        const SizedBox(width: 8),
-        SizedBox(
-          width: 105,
-          child: Text(
-            label,
-            style: TextStyle(
-              color: Colors.grey.shade600,
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-        Expanded(
-          child: Text(
-            value,
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-          ),
-        ),
-      ],
-    ),
-  );
 }
 
 class _Metric extends StatelessWidget {
