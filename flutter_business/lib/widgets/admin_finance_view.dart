@@ -340,7 +340,7 @@ class _AdminFinanceViewState extends State<AdminFinanceView> {
               ),
             ],
             const SizedBox(width: 10),
-            Flexible(child: button),
+            if (wide) button else Flexible(child: button),
           ],
         ),
       ),
@@ -408,6 +408,7 @@ class _AdminFinanceViewState extends State<AdminFinanceView> {
           ],
           const SizedBox(width: 10),
           Flexible(
+            flex: wide ? 0 : 1,
             child: busy
                 ? const SizedBox.square(
                     dimension: 22,

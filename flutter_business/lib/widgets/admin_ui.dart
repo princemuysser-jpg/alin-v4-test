@@ -93,7 +93,13 @@ class AdminUi {
                 ],
               ),
             ),
-            if (trailing != null) Flexible(child: trailing),
+            if (trailing != null)
+              Flexible(
+                child: Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: trailing,
+                ),
+              ),
           ],
         ),
       );
@@ -180,9 +186,15 @@ class AdminUi {
   );
 
   /// Lays stats out in one row when there is room, otherwise in a column.
-  static Widget stats(List<Widget> items, {required bool wide}) {
-    if (!wide) {
+  /// [compact] keeps short counts side by side on phones too.
+  static Widget stats(
+    List<Widget> items, {
+    required bool wide,
+    bool compact = false,
+  }) {
+    if (!wide && !compact) {
       return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (var i = 0; i < items.length; i++) ...[
             if (i > 0) const SizedBox(height: 10),
@@ -196,7 +208,7 @@ class AdminUi {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (var i = 0; i < items.length; i++) ...[
-            if (i > 0) const SizedBox(width: 14),
+            if (i > 0) SizedBox(width: wide ? 14 : 8),
             Expanded(child: items[i]),
           ],
         ],

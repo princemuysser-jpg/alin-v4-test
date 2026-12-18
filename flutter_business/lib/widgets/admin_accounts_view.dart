@@ -145,6 +145,7 @@ class _AdminAccountsViewState extends State<AdminAccountsView> {
               ),
             ],
             wide: wide,
+            compact: true,
           ),
           SizedBox(height: gap),
           AdminUi.panel(

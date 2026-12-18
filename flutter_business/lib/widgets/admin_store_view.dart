@@ -145,6 +145,7 @@ class _AdminStoreViewState extends State<AdminStoreView> {
               ),
             ],
             wide: wide,
+            compact: true,
           ),
           SizedBox(height: gap),
           if (wide)
