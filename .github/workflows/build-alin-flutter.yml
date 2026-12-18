@@ -97,6 +97,9 @@ jobs:
       - name: Flutter tests
         run: flutter test
 
+      - name: Seasonal app icon
+        run: python3 tool/season_icons.py android
+
       - name: Build signed release AAB
         run: flutter build appbundle --release --no-pub --build-name "$APP_VERSION" --build-number "$BUILD_NUMBER"
 

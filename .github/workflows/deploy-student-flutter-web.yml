@@ -69,7 +69,8 @@ jobs:
               data['display'] = 'standalone'
               manifest.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding='utf-8')
 
-          logo = Path('assets/images/alin_icon.png')
+          import subprocess
+          logo = Path(subprocess.check_output(['python3', 'tool/season_icons.py', 'icon-source'], text=True).strip())
           if logo.exists():
               (web / 'icons').mkdir(parents=True, exist_ok=True)
               for name in ('Icon-192.png','Icon-512.png','Icon-maskable-192.png','Icon-maskable-512.png'):

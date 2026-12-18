@@ -68,7 +68,7 @@ jobs:
       - name: Prepare final ALIN iOS app icons
         run: |
           set -euo pipefail
-          SOURCE_ICON="assets/images/alin_icon.png"
+          SOURCE_ICON="$(python3 tool/season_icons.py icon-source)"
           ICON_DIR="ios/Runner/Assets.xcassets/AppIcon.appiconset"
           FLAT_JPG="$RUNNER_TEMP/alin-icon-flat.jpg"
           test -s "$SOURCE_ICON"
