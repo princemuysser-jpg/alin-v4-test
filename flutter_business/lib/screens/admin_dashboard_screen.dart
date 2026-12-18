@@ -15,14 +15,20 @@ import '../models/business_account.dart';
 import '../widgets/business_role_navigation.dart';
 import '../widgets/business_brand.dart';
 import '../widgets/business_app_mark.dart';
+import '../core/business_finance_parties.dart';
+import '../widgets/admin_accounts_view.dart';
+import '../widgets/admin_finance_view.dart';
 import '../widgets/admin_home_view.dart';
 import '../widgets/admin_order_panel.dart';
 import '../widgets/admin_orders_view.dart';
+import '../widgets/admin_store_view.dart';
 import '../widgets/courier_picker_dialog.dart';
+import '../widgets/settlement_dialog.dart';
 import '../widgets/grouped_order_receipt_card.dart';
 import 'business_order_details_screen.dart';
 import 'admin_booklets_screen.dart';
 import 'admin_finance_v2_screen.dart';
+import 'admin_party_statement_screen.dart';
 import 'admin_store_management_screen.dart';
 import 'business_notifications_screen.dart';
 
@@ -53,7 +59,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   List<Map<String, dynamic>> booklets = [];
   List<Map<String, dynamic>> products = [];
   List<Map<String, dynamic>> settlements = [];
-  List<Map<String, dynamic>> ledger = [];
 
   /// Official balances. Null means the service did not answer.
   Map<String, dynamic>? financeOverview;
@@ -65,18 +70,22 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   String? selectedOrderKey;
   bool orderBusy = false;
 
+  /// Official balance per party, keyed by [BusinessFinanceParties.keyOf].
+  /// Loaded when the finance or accounts section is opened.
+  Map<String, Map<String, dynamic>> partyBalances = {};
+  List<Map<String, dynamic>> bookSuppliers = [];
+  bool balancesLoading = false;
+  int balancesMissing = 0;
+  String? settlingKey;
+  int _dataStamp = 0;
+  int _balancesStamp = -1;
+
   /// Bumped whenever orders change, so a pushed order page stays current.
   final ValueNotifier<int> orderRevision = ValueNotifier<int>(0);
   final TextEditingController orderSearchController = TextEditingController();
-  String accountFilter = 'all';
-  String accountSearch = '';
-  final TextEditingController accountSearchController = TextEditingController();
   String receiptFilter = 'all';
   String receiptSearch = '';
   final TextEditingController receiptSearchController = TextEditingController();
-  String financeFilter = 'all';
-  String financeSearch = '';
-  final TextEditingController financeSearchController = TextEditingController();
   int unreadNotifications = 0;
   Timer? _notificationTimer;
   bool _notificationBusy = false;
@@ -113,9 +122,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     BusinessNotificationSignal.revision.removeListener(_notificationReceived);
     orderSearchController.dispose();
     orderRevision.dispose();
-    accountSearchController.dispose();
     receiptSearchController.dispose();
-    financeSearchController.dispose();
     super.dispose();
   }
 
@@ -136,7 +143,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         widget.repository.adminBooklets(),
         widget.repository.adminProducts(),
         widget.repository.adminSettlements(),
-        widget.repository.adminLedger(),
         _loadFinanceOverview(),
       ]);
       if (!mounted) return;
@@ -148,8 +154,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         booklets = (values[4] as List).cast<Map<String, dynamic>>();
         products = (values[5] as List).cast<Map<String, dynamic>>();
         settlements = (values[6] as List).cast<Map<String, dynamic>>();
-        ledger = (values[7] as List).cast<Map<String, dynamic>>();
-        financeOverview = values[8] as Map<String, dynamic>?;
+        financeOverview = values[7] as Map<String, dynamic>?;
+        _dataStamp++;
       });
       orderRevision.value++;
     } catch (e) {
@@ -305,30 +311,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     return '';
   }
 
-  List<Map<String, dynamic>> get visibleAccounts {
-    Iterable<Map<String, dynamic>> rows =
-        accounts.where((e) => e['deleted_at'] == null);
-    if (accountFilter != 'all') {
-      rows = rows.where((e) => '${e['role']}' == accountFilter);
-    }
-
-    final query = accountSearch.trim().toLowerCase();
-    if (query.isEmpty) return rows.toList();
-
-    return rows.where((e) {
-      final searchable = [
-        '${e['name'] ?? ''}',
-        '${e['username'] ?? ''}',
-        '${e['phone'] ?? ''}',
-        '${e['area'] ?? ''}',
-        _roleLabel('${e['role'] ?? ''}'),
-      ].join(' ').toLowerCase();
-      return searchable.contains(query);
-    }).toList();
-  }
-
-  @override
   Widget build(BuildContext context) {
+    if ((index == 2 || index == 3) &&
+        !loading &&
+        error == null &&
+        !balancesLoading &&
+        _balancesStamp != _dataStamp) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _loadBalances());
+    }
     final pages = [
       _home(),
       _orders(),
@@ -495,9 +485,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 
-  Widget _scroll(List<Widget> children) =>
-      ListView(padding: const EdgeInsets.all(16), children: children);
-
   void _openOrders(String filter) => setState(() {
     orderFilter = filter;
     orderSearch = '';
@@ -581,7 +568,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           title: '${money(cash)} لازم تستلمها',
           detail: 'عند المندوبين والمكتبات',
           action: 'استلم',
-          onTap: _openFinanceCenter,
+          onTap: () => setState(() => index = 3),
         ),
       if (stale.isNotEmpty)
         AdminHomeTask(
@@ -659,7 +646,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       ),
       onOpenOrders: _openOrders,
       onOpenOrder: _openOrderPage,
-      onOpenFinance: _openFinanceCenter,
+      onOpenFinance: () => setState(() => index = 3),
       statusLabel: _status,
     );
   }
@@ -701,76 +688,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           label: 'الحسابات',
         ),
       ],
-    );
-  }
-
-  Widget _metricCard(
-    String label,
-    String value,
-    IconData icon,
-    Color accent,
-    Color soft,
-  ) {
-    return Container(
-      decoration: BusinessBrand.pastelCard(accent, strength: .13),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final compact = constraints.maxHeight < 105;
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: compact ? 31 : 37,
-                    height: compact ? 31 : 37,
-                    decoration: BoxDecoration(
-                      color: soft,
-                      borderRadius: BorderRadius.circular(11),
-                    ),
-                    child: Icon(icon, color: accent, size: compact ? 17 : 20),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      label,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: BusinessBrand.ink,
-                        fontSize: 11.8,
-                        height: 1.15,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              Flexible(
-                child: Align(
-                  alignment: AlignmentDirectional.bottomStart,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Text(
-                      value,
-                      maxLines: 1,
-                      style: const TextStyle(
-                        color: BusinessBrand.ink,
-                        fontSize: 25,
-                        fontWeight: FontWeight.w900,
-                        height: 1.1,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          );
-        },
-      ),
     );
   }
 
@@ -1388,982 +1305,241 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     return id;
   }
 
+  Future<T?> _maybe<T>(Future<T> future) async {
+    try {
+      return await future;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _loadBalances() async {
+    if (!mounted || balancesLoading || _balancesStamp == _dataStamp) return;
+    final stamp = _dataStamp;
+    final parties = BusinessFinanceParties.fromAccounts(accounts);
+    setState(() => balancesLoading = true);
+    final found = <String, Map<String, dynamic>>{};
+    var missing = 0;
+    // A few at a time so a large account list does not flood the server.
+    for (var i = 0; i < parties.length; i += 6) {
+      final chunk = parties.skip(i).take(6).toList();
+      final results = await Future.wait(
+        chunk.map(
+          (party) => _maybe(
+            widget.repository.financePartySummaryV2(
+              role: party.financeRole,
+              partyId: party.id,
+            ),
+          ),
+        ),
+      );
+      if (!mounted) return;
+      for (var j = 0; j < chunk.length; j++) {
+        final result = results[j];
+        if (result == null) {
+          missing++;
+        } else {
+          found[chunk[j].key] = result;
+        }
+      }
+    }
+    final suppliers = await _maybe(
+      widget.repository.adminBookSupplierBalancesV2(),
+    );
+    if (!mounted) return;
+    setState(() {
+      partyBalances = found;
+      balancesMissing = missing;
+      if (suppliers != null) bookSuppliers = suppliers;
+      balancesLoading = false;
+      _balancesStamp = stamp;
+    });
+  }
+
+  /// Refreshes money figures after a receipt without reloading everything.
+  Future<void> _refreshMoney({FinanceParty? party, bool suppliers = false}) async {
+    final results = await Future.wait<Object?>([
+      _loadFinanceOverview(),
+      _maybe(widget.repository.adminSettlements()),
+      party == null
+          ? Future<Object?>.value()
+          : _maybe(
+              widget.repository.financePartySummaryV2(
+                role: party.financeRole,
+                partyId: party.id,
+              ),
+            ),
+      suppliers
+          ? _maybe(widget.repository.adminBookSupplierBalancesV2())
+          : Future<Object?>.value(),
+    ]);
+    if (!mounted) return;
+    setState(() {
+      final overview = results[0] as Map<String, dynamic>?;
+      if (overview != null) financeOverview = overview;
+      final receipts = results[1] as List<Map<String, dynamic>>?;
+      if (receipts != null) settlements = receipts;
+      final summary = results[2] as Map<String, dynamic>?;
+      if (party != null && summary != null) {
+        partyBalances = {...partyBalances, party.key: summary};
+      }
+      final supplierRows = results[3] as List<Map<String, dynamic>>?;
+      if (supplierRows != null) bookSuppliers = supplierRows;
+    });
+  }
+
+  Future<void> _settleParty(FinanceBalance row) async {
+    final party = row.party;
+    final input = await showSettlementDialog(
+      context,
+      name: party.name,
+      direction: party.direction,
+      remaining: row.remaining,
+    );
+    if (input == null || !mounted) return;
+    setState(() => settlingKey = party.key);
+    try {
+      final result = await widget.repository.adminRecordSettlementV2(
+        role: party.financeRole,
+        partyId: party.id,
+        amount: input.amount,
+        method: input.method,
+        note: input.note,
+      );
+      _snack('تم تثبيت السند ${result['receipt_number'] ?? ''}');
+      await _refreshMoney(party: party);
+    } catch (e) {
+      _snack(businessErrorText(e));
+    } finally {
+      if (mounted) setState(() => settlingKey = null);
+    }
+  }
+
+  Future<void> _settleSupplier(Map<String, dynamic> supplier) async {
+    final name = '${supplier['supplier_name'] ?? 'مطبعة'}';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('تسديد توريد الكتب'),
+        content: Text(
+          'راح يتسجل تسديد كل مستحقات توريد الكتب إلى $name: '
+          '${BusinessFormat.money(supplier['pending_amount'])}.',
+          style: const TextStyle(height: 1.6),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('ثبّت الدفع'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => settlingKey = 'supplier:${supplier['supplier_key']}');
+    try {
+      await widget.repository.adminSettleBookSupplier(
+        supplierKey: '${supplier['supplier_key']}',
+      );
+      _snack('تم تسديد مستحقات توريد الكتب');
+      await _refreshMoney(suppliers: true);
+    } catch (e) {
+      _snack(businessErrorText(e));
+    } finally {
+      if (mounted) setState(() => settlingKey = null);
+    }
+  }
+
+  void _openStatement(Map<String, dynamic> account) => _openPage(
+    AdminPartyStatementScreen(repository: widget.repository, account: account),
+  );
+
+  Widget _finance() {
+    final parties = BusinessFinanceParties.fromAccounts(accounts);
+    return AdminFinanceView(
+      overview: financeOverview,
+      toYou: BusinessFinanceParties.open(
+        parties,
+        partyBalances,
+        MoneyDirection.toYou,
+      ),
+      byYou: BusinessFinanceParties.open(
+        parties,
+        partyBalances,
+        MoneyDirection.byYou,
+      ),
+      suppliers: BusinessFinanceParties.openSuppliers(bookSuppliers),
+      balancesLoading: balancesLoading || _balancesStamp < 0,
+      balancesMissing: balancesMissing,
+      receipts: settlements,
+      receiptParty: (receipt) => _accountName('${receipt['party_id'] ?? ''}'),
+      busyKey: settlingKey,
+      onSettle: _settleParty,
+      onSettleSupplier: _settleSupplier,
+      onOpenStatement: (party) => _openStatement(party.account),
+      onOpenReceipts: () => setState(() => index = 5),
+      onOpenDetails: _openFinanceCenter,
+      onRetryBalances: () {
+        _balancesStamp = -1;
+        _loadBalances();
+      },
+    );
+  }
+
+  Widget _accounts() => AdminAccountsView(
+    accounts: accounts,
+    balances: partyBalances,
+    balancesLoading: balancesLoading || _balancesStamp < 0,
+    onCreate: _createAccount,
+    onEdit: _editAccount,
+    onOpenStatement: _openStatement,
+  );
+
+  String _teacherName(String id) {
+    if (id.isEmpty) return '';
+    for (final account in accounts) {
+      if ('${account['id']}' == id) return '${account['name'] ?? ''}';
+    }
+    return '';
+  }
+
+  Widget _catalog() => AdminStoreView(
+    booklets: booklets,
+    products: products,
+    lowStock: BusinessDashboardInsights.lowStock(products),
+    copiesSold: BusinessFinanceParties.bookletCopiesSold(
+      orders,
+      BusinessOrderList.deliveredStatuses,
+    ),
+    teacherName: _teacherName,
+    onAddBooklet: () => _openBooklets(create: true),
+    onManageBooklets: _openBooklets,
+    onManageProducts: () => _openPage(
+      AdminStoreManagementScreen(repository: widget.repository),
+    ),
+    onManageCategories: () => _openPage(
+      AdminStoreManagementScreen(
+        repository: widget.repository,
+        initialTab: StoreManagementTab.categories,
+      ),
+    ),
+    onManageBanners: () => _openPage(
+      AdminStoreManagementScreen(
+        repository: widget.repository,
+        initialTab: StoreManagementTab.banners,
+      ),
+    ),
+  );
+
   String _accountName(String id) {
     for (final account in accounts) {
       if ('${account['id']}' == id) return '${account['name'] ?? id}';
     }
     return id;
   }
-
-  Widget _accounts() {
-    int roleCount(String role) => accounts
-        .where((e) => e['deleted_at'] == null && '${e['role']}' == role)
-        .length;
-    final active = accounts
-        .where(
-          (e) => e['deleted_at'] == null && '${e['status']}' == 'active',
-        )
-        .length;
-    final inactive = accounts
-        .where(
-          (e) => e['deleted_at'] == null && '${e['status']}' != 'active',
-        )
-        .length;
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(14, 16, 14, 28),
-      children: [
-        Row(
-          children: [
-            const Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'إدارة الحسابات',
-                    style: TextStyle(
-                      fontSize: 21,
-                      fontWeight: FontWeight.w900,
-                      color: Color(0xFF143B68),
-                    ),
-                  ),
-                  SizedBox(height: 3),
-                  Text(
-                    'المدرسون والمكتبات والمندوبون والمطابع والحسابات',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: Color(0xFF667085),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            FilledButton.icon(
-              onPressed: _createAccount,
-              icon: const Icon(Icons.person_add_alt_1_rounded),
-              label: const Text('إضافة'),
-            ),
-          ],
-        ),
-        const SizedBox(height: 14),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final columns = constraints.maxWidth >= 900
-                ? 4
-                : constraints.maxWidth >= 600
-                ? 3
-                : 2;
-            return GridView.count(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              crossAxisCount: columns,
-              crossAxisSpacing: 9,
-              mainAxisSpacing: 9,
-              childAspectRatio: constraints.maxWidth >= 700 ? 2.1 : 1.45,
-              children: [
-                _metricCard(
-                  'الحسابات الفعالة',
-                  '$active',
-                  Icons.verified_user_rounded,
-                  const Color(0xFF16A34A),
-                  const Color(0xFFE9F9EF),
-                ),
-                _metricCard(
-                  'غير الفعالة',
-                  '$inactive',
-                  Icons.person_off_rounded,
-                  const Color(0xFFE11D48),
-                  const Color(0xFFFFEAF0),
-                ),
-                _metricCard(
-                  'المدرسون',
-                  '${roleCount('teacher')}',
-                  Icons.school_rounded,
-                  const Color(0xFF7C3AED),
-                  const Color(0xFFF1EBFF),
-                ),
-                _metricCard(
-                  'المكتبات',
-                  '${roleCount('library')}',
-                  Icons.store_rounded,
-                  const Color(0xFF0284C7),
-                  const Color(0xFFE8F7FF),
-                ),
-              ],
-            );
-          },
-        ),
-        const SizedBox(height: 14),
-        TextField(
-          controller: accountSearchController,
-          onChanged: (value) => setState(() => accountSearch = value),
-          decoration: InputDecoration(
-            hintText: 'ابحث بالاسم، اسم الدخول، الهاتف أو المنطقة',
-            prefixIcon: const Icon(Icons.search_rounded),
-            suffixIcon: accountSearch.isEmpty
-                ? null
-                : IconButton(
-                    onPressed: () {
-                      accountSearchController.clear();
-                      setState(() => accountSearch = '');
-                    },
-                    icon: const Icon(Icons.close_rounded),
-                  ),
-            filled: true,
-            fillColor: Colors.white,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: const BorderSide(color: Color(0xFFE3EAF1)),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: const BorderSide(color: Color(0xFFE3EAF1)),
-            ),
-          ),
-        ),
-        const SizedBox(height: 11),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              _accountFilterChip('الكل', 'all'),
-              _accountFilterChip('مدرس', 'teacher'),
-              _accountFilterChip('مكتبة', 'library'),
-              _accountFilterChip('مندوب', 'courier'),
-              _accountFilterChip('مطبعة', 'printer'),
-              _accountFilterChip('حسابات', 'accountant'),
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
-        if (visibleAccounts.isEmpty)
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 18),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: const Color(0xFFE3EAF1)),
-            ),
-            child: const Column(
-              children: [
-                Icon(
-                  Icons.manage_accounts_outlined,
-                  size: 42,
-                  color: Color(0xFF98A2B3),
-                ),
-                SizedBox(height: 10),
-                Text(
-                  'لا توجد حسابات مطابقة',
-                  style: TextStyle(
-                    color: Color(0xFF143B68),
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ],
-            ),
-          )
-        else
-          ...visibleAccounts.map(_accountCard),
-      ],
-    );
-  }
-
-  Widget _accountFilterChip(String label, String value) {
-    final selected = accountFilter == value;
-    return Padding(
-      padding: const EdgeInsetsDirectional.only(end: 8),
-      child: ChoiceChip(
-        selected: selected,
-        onSelected: (_) => setState(() => accountFilter = value),
-        label: Text(label),
-        selectedColor: const Color(0xFF143B68),
-        backgroundColor: Colors.white,
-        side: BorderSide(
-          color: selected
-              ? const Color(0xFF143B68)
-              : const Color(0xFFE3EAF1),
-        ),
-        labelStyle: TextStyle(
-          color: selected ? Colors.white : const Color(0xFF143B68),
-          fontWeight: FontWeight.w800,
-        ),
-      ),
-    );
-  }
-
-  Widget _accountCard(Map<String, dynamic> account) {
-    final active = '${account['status']}' == 'active';
-    final role = '${account['role'] ?? ''}';
-    final roleAccent = switch (role) {
-      'teacher' => const Color(0xFF7C3AED),
-      'library' => const Color(0xFF0088FF),
-      'courier' || 'delegate' => const Color(0xFFFF7A00),
-      'printer' => const Color(0xFFE11D8A),
-      'accountant' => const Color(0xFF00A86B),
-      _ => const Color(0xFF14B8A6),
-    };
-
-    return Card(
-      margin: const EdgeInsets.only(bottom: 9),
-      elevation: 0,
-      color: roleAccent.withValues(alpha: .035),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: roleAccent.withValues(alpha: .16)),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: () => _editAccount(account),
-        child: Padding(
-          padding: const EdgeInsets.all(13),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: roleAccent.withValues(alpha: .12),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(_roleIcon(role), color: roleAccent),
-              ),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            '${account['name'] ?? 'بدون اسم'}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Color(0xFF143B68),
-                              fontWeight: FontWeight.w900,
-                              fontSize: 15,
-                            ),
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: active
-                                ? const Color(0xFFE9F9EF)
-                                : const Color(0xFFFFEAF0),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            active ? '😊 فعال' : '😴 غير فعال',
-                            style: TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w900,
-                              color: active
-                                  ? const Color(0xFF15803D)
-                                  : const Color(0xFFBE123C),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${_roleLabel(role)} • ${account['username'] ?? ''}',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF667085),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
-                      children: [
-                        if ('${account['phone'] ?? ''}'.trim().isNotEmpty)
-                          _orderInfoPill(
-                            Icons.phone_rounded,
-                            '${account['phone']}',
-                          ),
-                        if ('${account['area'] ?? ''}'.trim().isNotEmpty)
-                          _orderInfoPill(
-                            Icons.location_on_rounded,
-                            '${account['area']}',
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 9),
-                    Align(
-                      alignment: AlignmentDirectional.centerEnd,
-                      child: OutlinedButton.icon(
-                        onPressed: () => _editAccount(account),
-                        icon: const Icon(Icons.edit_rounded, size: 17),
-                        label: const Text('تعديل الحساب'),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _finance() {
-    final pendingLedger = ledger
-        .where((e) => '${e['settlement_status'] ?? 'pending'}' != 'settled')
-        .toList();
-
-    final platform = pendingLedger.fold<num>(
-      0,
-      (sum, e) => sum + number(e['alin'] ?? e['admin']),
-    );
-    final teacherDue = pendingLedger.fold<num>(
-      0,
-      (sum, e) => sum + number(e['teacher']),
-    );
-    final libraryDue = pendingLedger.fold<num>(
-      0,
-      (sum, e) => sum + number(e['library']),
-    );
-    final courierDue = pendingLedger.fold<num>(
-      0,
-      (sum, e) => sum + number(e['courier'] ?? e['delegate']),
-    );
-    final partnerDue = teacherDue + libraryDue + courierDue;
-
-    final settledCollectorAmounts = <String, num>{};
-    for (final settlement in settlements) {
-      final status = '${settlement['status'] ?? ''}';
-      if (!const {'paid', 'received'}.contains(status)) continue;
-      var role = '${settlement['party_role'] ?? ''}'.trim();
-      if (role == 'courier') role = 'delegate';
-      if (role != 'library' && role != 'delegate') continue;
-      final id = '${settlement['party_id'] ?? ''}'.trim();
-      if (id.isEmpty) continue;
-      final key = '$role:$id';
-      settledCollectorAmounts[key] =
-          (settledCollectorAmounts[key] ?? 0) + number(settlement['amount']);
-    }
-
-    Iterable<Map<String, dynamic>> filteredSettlements = settlements;
-    if (financeFilter != 'all') {
-      filteredSettlements = filteredSettlements.where((s) {
-        final role = '${s['party_role'] ?? ''}';
-        if (financeFilter == 'courier') {
-          return role == 'courier' || role == 'delegate';
-        }
-        return role == financeFilter;
-      });
-    }
-
-    final financeQuery = financeSearch.trim().toLowerCase();
-    if (financeQuery.isNotEmpty) {
-      filteredSettlements = filteredSettlements.where((s) {
-        final role = '${s['party_role'] ?? ''}';
-        final partyId = '${s['party_id'] ?? ''}';
-        final partyName = _financePartyName(role, partyId);
-        final searchable = [
-          '${s['receipt_number'] ?? ''}',
-          '${s['id'] ?? ''}',
-          partyName,
-          _roleLabel(role),
-          '${s['payment_method'] ?? ''}',
-          '${s['status'] ?? ''}',
-          '${s['note'] ?? ''}',
-        ].join(' ').toLowerCase();
-        return searchable.contains(financeQuery);
-      });
-    }
-    final visibleSettlements = filteredSettlements.toList();
-
-    final openDebts = <String, Map<String, dynamic>>{};
-    for (final row in pendingLedger) {
-      final amount = number(row['collector_debt']);
-      if (amount <= 0) continue;
-      var role = '${row['collector_role'] ?? ''}'.trim();
-      if (role == 'courier') role = 'delegate';
-      final id = '${row['collector_id'] ?? ''}'.trim();
-      if (role.isEmpty || id.isEmpty) continue;
-      final key = '$role:$id';
-      final current = openDebts.putIfAbsent(
-        key,
-        () => {
-          'role': role,
-          'id': id,
-          'gross_amount': 0,
-          'amount': 0,
-          'settled': 0,
-          'orders': 0,
-        },
-      );
-      current['gross_amount'] = number(current['gross_amount']) + amount;
-      current['orders'] = number(current['orders']) + 1;
-    }
-
-    final debtRows = <Map<String, dynamic>>[];
-    for (final entry in openDebts.entries) {
-      final row = entry.value;
-      final gross = number(row['gross_amount']);
-      final paid = settledCollectorAmounts[entry.key] ?? 0;
-      final remaining = (gross - paid).clamp(0, double.infinity);
-      row['settled'] = paid;
-      row['amount'] = remaining;
-      if (remaining > 0) debtRows.add(row);
-    }
-    debtRows.sort(
-      (a, b) => number(b['amount']).compareTo(number(a['amount'])),
-    );
-    final receivables = debtRows.fold<num>(
-      0,
-      (sum, row) => sum + number(row['amount']),
-    );
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(14, 16, 14, 28),
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'المالية والتسويات',
-                    style: TextStyle(
-                      fontSize: 21,
-                      fontWeight: FontWeight.w900,
-                      color: Color(0xFF143B68),
-                    ),
-                  ),
-                  SizedBox(height: 3),
-                  Text(
-                    'ملخص الأرباح والمستحقات والذمم والتسويات المالية',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: Color(0xFF667085),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            FilledButton.icon(
-              onPressed: _recordSettlement,
-              icon: const Icon(Icons.add_card_rounded),
-              label: const Text('تسوية جديدة'),
-            ),
-          ],
-        ),
-        const SizedBox(height: 14),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final columns = constraints.maxWidth >= 1050
-                ? 3
-                : constraints.maxWidth >= 650
-                    ? 2
-                    : 1;
-            return GridView.count(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              crossAxisCount: columns,
-              crossAxisSpacing: 9,
-              mainAxisSpacing: 9,
-              childAspectRatio: columns == 1 ? 3.05 : 2.15,
-              children: [
-                _financeMetricCard(
-                  'ربح المنصة',
-                  money(platform),
-                  Icons.trending_up_rounded,
-                  const Color(0xFF16A34A),
-                ),
-                _financeMetricCard(
-                  'إجمالي الذمم',
-                  money(receivables),
-                  Icons.account_balance_wallet_rounded,
-                  const Color(0xFFE11D48),
-                ),
-                _financeMetricCard(
-                  'مستحقات المدرسين',
-                  money(teacherDue),
-                  Icons.school_rounded,
-                  const Color(0xFF7C3AED),
-                ),
-                _financeMetricCard(
-                  'مستحقات المكتبات',
-                  money(libraryDue),
-                  Icons.storefront_rounded,
-                  const Color(0xFF0088FF),
-                ),
-                _financeMetricCard(
-                  'مستحقات المندوبين',
-                  money(courierDue),
-                  Icons.delivery_dining_rounded,
-                  const Color(0xFFFF7A00),
-                ),
-                _financeMetricCard(
-                  'مستحقات الشركاء',
-                  money(partnerDue),
-                  Icons.groups_rounded,
-                  const Color(0xFF14B8A6),
-                ),
-              ],
-            );
-          },
-        ),
-        const SizedBox(height: 16),
-        _financeSectionHeader(
-          'الذمم المفتوحة للتحصيل',
-          debtRows.isEmpty
-              ? 'لا توجد ذمم مفتوحة حالياً'
-              : '${debtRows.length} حساب عليه ذمة',
-          Icons.account_balance_wallet_outlined,
-        ),
-        const SizedBox(height: 8),
-        if (debtRows.isEmpty)
-          _financeEmptyCard('لا توجد ذمم مفتوحة')
-        else
-          ...debtRows.take(12).map((row) {
-            final role = '${row['role'] ?? ''}';
-            final id = '${row['id'] ?? ''}';
-            final name = _financePartyName(role, id);
-            return Container(
-              margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(15),
-                border: Border.all(color: const Color(0xFFF1D6DB)),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFFEFF2),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Icon(
-                      Icons.account_balance_wallet_rounded,
-                      color: Color(0xFFE11D48),
-                      size: 20,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Color(0xFF143B68),
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${_roleLabel(role)} • ${number(row['orders']).round()} حركة'
-                          '${number(row['settled']) > 0 ? ' • مسدد ${money(row['settled'])}' : ''}',
-                          style: const TextStyle(
-                            color: Color(0xFF667085),
-                            fontSize: 11.5,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    money(row['amount']),
-                    style: const TextStyle(
-                      color: Color(0xFFE11D48),
-                      fontWeight: FontWeight.w900,
-                      fontSize: 15,
-                    ),
-                  ),
-                ],
-              ),
-            );
-          }),
-        const SizedBox(height: 16),
-        _financeSectionHeader(
-          'سجل التسويات',
-          '${visibleSettlements.length} تسوية ظاهرة',
-          Icons.receipt_long_rounded,
-        ),
-        const SizedBox(height: 10),
-        TextField(
-          controller: financeSearchController,
-          onChanged: (value) => setState(() => financeSearch = value),
-          decoration: InputDecoration(
-            hintText: 'ابحث برقم الوصل، اسم الحساب، طريقة الدفع أو الملاحظة',
-            prefixIcon: const Icon(Icons.search_rounded),
-            suffixIcon: financeSearch.isEmpty
-                ? null
-                : IconButton(
-                    onPressed: () {
-                      financeSearchController.clear();
-                      setState(() => financeSearch = '');
-                    },
-                    icon: const Icon(Icons.close_rounded),
-                  ),
-            filled: true,
-            fillColor: Colors.white,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: const BorderSide(color: Color(0xFFE3EAF1)),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: const BorderSide(color: Color(0xFFE3EAF1)),
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              _financeFilterChip(
-                'الكل',
-                'all',
-                settlements.length,
-                const Color(0xFF143B68),
-              ),
-              _financeFilterChip(
-                'مدرسين',
-                'teacher',
-                settlements
-                    .where((s) => '${s['party_role']}' == 'teacher')
-                    .length,
-                const Color(0xFF7C3AED),
-              ),
-              _financeFilterChip(
-                'مكتبات',
-                'library',
-                settlements
-                    .where((s) => '${s['party_role']}' == 'library')
-                    .length,
-                const Color(0xFF0088FF),
-              ),
-              _financeFilterChip(
-                'مندوبين',
-                'courier',
-                settlements.where((s) {
-                  final role = '${s['party_role']}';
-                  return role == 'courier' || role == 'delegate';
-                }).length,
-                const Color(0xFFFF7A00),
-              ),
-              _financeFilterChip(
-                'مطابع',
-                'printer',
-                settlements
-                    .where((s) => '${s['party_role']}' == 'printer')
-                    .length,
-                const Color(0xFFEC4899),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        if (visibleSettlements.isEmpty)
-          _financeEmptyCard('لا توجد تسويات مطابقة')
-        else
-          ...visibleSettlements.take(80).map(_settlementCard),
-      ],
-    );
-  }
-
-  Widget _financeMetricCard(
-    String label,
-    String value,
-    IconData icon,
-    Color accent,
-  ) {
-    return Container(
-      padding: const EdgeInsets.all(13),
-      decoration: BoxDecoration(
-        color: BusinessBrand.pastel(accent, strength: .12),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: accent.withValues(alpha: .18)),
-        boxShadow: [
-          BoxShadow(
-            color: accent.withValues(alpha: .06),
-            blurRadius: 12,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: accent.withValues(alpha: .10),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(icon, color: accent, size: 21),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: const TextStyle(
-                    color: Color(0xFF667085),
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  value,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Color(0xFF143B68),
-                    fontSize: 16,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _financeSectionHeader(
-    String title,
-    String subtitle,
-    IconData icon,
-  ) {
-    return Row(
-      children: [
-        Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            color: const Color(0xFFEAF2FB),
-            borderRadius: BorderRadius.circular(11),
-          ),
-          child: Icon(icon, size: 19, color: const Color(0xFF143B68)),
-        ),
-        const SizedBox(width: 9),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  color: Color(0xFF143B68),
-                  fontSize: 16,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-              Text(
-                subtitle,
-                style: const TextStyle(
-                  color: Color(0xFF667085),
-                  fontSize: 11.5,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _financeFilterChip(
-    String label,
-    String value,
-    int count,
-    Color accent,
-  ) {
-    final selected = financeFilter == value;
-    return Padding(
-      padding: const EdgeInsetsDirectional.only(end: 8),
-      child: ChoiceChip(
-        selected: selected,
-        onSelected: (_) => setState(() => financeFilter = value),
-        label: Text('$label  $count'),
-        labelStyle: TextStyle(
-          color: selected ? Colors.white : accent,
-          fontWeight: FontWeight.w900,
-        ),
-        selectedColor: accent,
-        backgroundColor: accent.withValues(alpha: .07),
-        side: BorderSide(color: accent.withValues(alpha: selected ? 1 : .20)),
-      ),
-    );
-  }
-
-  Widget _settlementCard(Map<String, dynamic> s) {
-    final role = '${s['party_role'] ?? ''}';
-    final partyId = '${s['party_id'] ?? ''}';
-    final partyName = _financePartyName(role, partyId);
-    final status = '${s['status'] ?? ''}';
-    final note = '${s['note'] ?? ''}'.trim();
-    final accent = switch (role) {
-      'teacher' => const Color(0xFF7C3AED),
-      'library' => const Color(0xFF0088FF),
-      'courier' || 'delegate' => const Color(0xFFFF7A00),
-      'printer' => const Color(0xFFEC4899),
-      _ => const Color(0xFF14B8A6),
-    };
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 9),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: accent.withValues(alpha: .16)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: accent.withValues(alpha: .09),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(Icons.receipt_long_rounded, color: accent, size: 21),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        partyName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Color(0xFF143B68),
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      money(s['amount']),
-                      style: const TextStyle(
-                        color: Color(0xFF16A34A),
-                        fontWeight: FontWeight.w900,
-                        fontSize: 14.5,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  '${s['receipt_number'] ?? s['id']} • ${_roleLabel(role)}',
-                  style: const TextStyle(
-                    color: Color(0xFF667085),
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  '${_date(s['created_at'])} • ${_paymentMethodLabel('${s['payment_method'] ?? ''}')}'
-                  '${status.isEmpty ? '' : ' • ${_settlementStatusLabel(status)}'}',
-                  style: const TextStyle(
-                    color: Color(0xFF667085),
-                    fontSize: 11,
-                  ),
-                ),
-                if (note.isNotEmpty) ...[
-                  const SizedBox(height: 5),
-                  Text(
-                    note,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Color(0xFF475467),
-                      fontSize: 11.5,
-                      height: 1.3,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _financeEmptyCard(String text) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE3EAF1)),
-      ),
-      alignment: Alignment.center,
-      child: Text(
-        text,
-        style: const TextStyle(
-          color: Color(0xFF667085),
-          fontWeight: FontWeight.w800,
-        ),
-      ),
-    );
-  }
-
-  String _financePartyName(String role, String id) {
-    final accountName = _accountName(id);
-    if (accountName != id && accountName.trim().isNotEmpty) return accountName;
-    if (role == 'courier' || role == 'delegate') {
-      final courier = _courierName(id);
-      if (courier != id && courier.trim().isNotEmpty) return courier;
-    }
-    return id.isEmpty ? 'حساب غير محدد' : id;
-  }
-
-  String _paymentMethodLabel(String method) => switch (method) {
-    'cash' => 'نقدي',
-    'transfer' => 'تحويل',
-    'bank' => 'تحويل مصرفي',
-    _ => method.isEmpty ? '—' : method,
-  };
-
-  String _settlementStatusLabel(String status) => switch (status) {
-    'paid' => 'مدفوع',
-    'received' => 'مستلم',
-    'settled' => 'مسدد',
-    'pending' => 'معلق',
-    'reversed' => 'معكوس',
-    _ => status,
-  };
 
   Future<void> _openBooklets({bool create = false}) async {
     await Navigator.of(context).push(
@@ -2383,99 +1559,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     } catch (_) {
       // Other dashboard sections continue working if refresh is unavailable.
     }
-  }
-
-  Widget _catalog() {
-    return _scroll([
-      const Text(
-        'الملازم والمنتجات',
-        style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
-      ),
-      if (widget.account.role == 'admin')
-        Padding(
-          padding: const EdgeInsets.only(bottom: 14),
-          child: Wrap(spacing: 9, runSpacing: 9, children: [
-            FilledButton.icon(
-              onPressed: () => _openBooklets(create: true),
-              icon: const Icon(Icons.add_rounded),
-              label: const Text('إضافة ملزمة'),
-            ),
-            OutlinedButton.icon(
-              onPressed: _openBooklets,
-              icon: const Icon(Icons.filter_alt_rounded),
-              label: const Text('إدارة الملازم والفلاتر'),
-            ),
-          ]),
-        ),
-      const SizedBox(height: 12),
-      Text(
-        'الملازم (${booklets.where((e) => e['deleted_at'] == null).length})',
-        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
-      ),
-      const SizedBox(height: 8),
-      ...booklets
-          .where((e) => e['deleted_at'] == null)
-          .take(80)
-          .map(
-            (b) => Card(
-              child: ListTile(
-                leading: const Icon(
-                  Icons.menu_book_rounded,
-                  color: Color(0xFF143B68),
-                ),
-                title: Text(
-                  '${b['title'] ?? 'ملزمة'}',
-                  style: const TextStyle(fontWeight: FontWeight.w800),
-                ),
-                subtitle: Text(
-                  '${b['subject'] ?? ''} • ${b['grade'] ?? ''}\nالسعر: ${money(b['price'])}',
-                ),
-                isThreeLine: true,
-                trailing: Chip(
-                  label: Text(
-                    (b['published'] == true || b['is_published'] == true)
-                        ? 'منشورة'
-                        : '${b['publish_status'] ?? b['status'] ?? 'مراجعة'}',
-                  ),
-                ),
-              ),
-            ),
-          ),
-      const SizedBox(height: 14),
-      Text(
-        'المنتجات (${products.where((e) => e['deleted_at'] == null).length})',
-        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
-      ),
-      const SizedBox(height: 8),
-      ...products
-          .where((e) => e['deleted_at'] == null)
-          .take(80)
-          .map(
-            (p) => Card(
-              child: ListTile(
-                leading: const Icon(
-                  Icons.inventory_2_rounded,
-                  color: Color(0xFF143B68),
-                ),
-                title: Text(
-                  '${p['name'] ?? p['title'] ?? 'منتج'}',
-                  style: const TextStyle(fontWeight: FontWeight.w800),
-                ),
-                subtitle: Text(
-                  '${p['category'] ?? p['type'] ?? ''}\nالسعر: ${money(p['sale_price'] ?? p['price'])} • المخزون: ${p['stock'] ?? 0}',
-                ),
-                isThreeLine: true,
-                trailing: Chip(
-                  label: Text(
-                    '${p['status']}' == 'active'
-                        ? 'فعال'
-                        : '${p['status'] ?? '—'}',
-                  ),
-                ),
-              ),
-            ),
-          ),
-    ]);
   }
 
   Future<void> _assignCourier(
@@ -2833,467 +1916,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     return result;
   }
 
-  Future<void> _recordSettlement() async {
-    final parties = accounts
-        .where(
-          (e) =>
-              [
-                'teacher',
-                'library',
-                'courier',
-                'delegate',
-                'printer',
-              ].contains('${e['role']}') &&
-              e['deleted_at'] == null,
-        )
-        .toList();
-
-    if (parties.isEmpty) {
-      _snack('لا توجد حسابات مالية متاحة للتسوية');
-      return;
-    }
-
-    String partyId = '${parties.first['id']}';
-    String role = '${parties.first['role']}';
-    final amount = TextEditingController();
-    final note = TextEditingController();
-    String method = 'cash';
-    Map<String, dynamic>? balance;
-    String? balanceError;
-    bool balanceLoading = true;
-    bool balanceRequested = false;
-
-    Future<void> loadBalance(StateSetter setLocal) async {
-      setLocal(() {
-        balanceLoading = true;
-        balanceError = null;
-        balance = null;
-      });
-      try {
-        final value = await widget.repository.adminFinancePartySummary(
-          role,
-          partyId,
-        );
-        setLocal(() {
-          balance = value;
-          balanceLoading = false;
-        });
-      } catch (e) {
-        setLocal(() {
-          balanceError = '$e'.replaceFirst('Exception: ', '');
-          balanceLoading = false;
-        });
-      }
-    }
-
-    final result = await showDialog<Map<String, dynamic>>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setLocal) {
-          if (!balanceRequested &&
-              balanceLoading &&
-              balance == null &&
-              balanceError == null) {
-            balanceRequested = true;
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              loadBalance(setLocal);
-            });
-          }
-
-          final remaining = number(balance?['remaining']);
-          final earned = number(balance?['earned']);
-          final settled = number(balance?['settled']);
-          final debtTotal = number(balance?['debt_total']);
-          final ordersCount = number(balance?['orders_count']).round();
-          final entered = num.tryParse(amount.text.trim()) ?? 0;
-          final validAmount =
-              !balanceLoading &&
-              balanceError == null &&
-              remaining > 0 &&
-              entered > 0 &&
-              entered <= remaining;
-
-          return AlertDialog(
-            title: const Row(
-              children: [
-                Icon(Icons.account_balance_wallet_rounded),
-                SizedBox(width: 8),
-                Text('تسوية مالية جديدة'),
-              ],
-            ),
-            content: SingleChildScrollView(
-              child: SizedBox(
-                width: 500,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    DropdownButtonFormField<String>(
-                      initialValue: partyId,
-                      isExpanded: true,
-                      decoration: const InputDecoration(
-                        labelText: 'الحساب',
-                        prefixIcon: Icon(Icons.person_rounded),
-                      ),
-                      items: parties
-                          .map(
-                            (e) => DropdownMenuItem(
-                              value: '${e['id']}',
-                              child: Text(
-                                '${e['name']} — ${_roleLabel('${e['role']}')}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: balanceLoading
-                          ? null
-                          : (v) {
-                              if (v == null) return;
-                              final selected = parties.firstWhere(
-                                (e) => '${e['id']}' == v,
-                              );
-                              setLocal(() {
-                                partyId = v;
-                                role = '${selected['role']}';
-                                amount.clear();
-                                balance = null;
-                                balanceError = null;
-                                balanceLoading = true;
-                                balanceRequested = true;
-                              });
-                              loadBalance(setLocal);
-                            },
-                    ),
-                    const SizedBox(height: 12),
-                    if (balanceLoading)
-                      Container(
-                        padding: const EdgeInsets.all(18),
-                        alignment: Alignment.center,
-                        child: const Column(
-                          children: [
-                            CircularProgressIndicator(),
-                            SizedBox(height: 8),
-                            Text('جاري تحميل الرصيد المالي...'),
-                          ],
-                        ),
-                      )
-                    else if (balanceError != null)
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFFE9EE),
-                          borderRadius: BorderRadius.circular(13),
-                          border: Border.all(
-                            color: const Color(0xFFFFC2D0),
-                          ),
-                        ),
-                        child: Text(
-                          balanceError!,
-                          style: const TextStyle(
-                            color: Color(0xFF9F1239),
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      )
-                    else ...[
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF8FAFC),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: const Color(0xFFE3EAF1),
-                          ),
-                        ),
-                        child: Column(
-                          children: [
-                            _settlementBalanceLine(
-                              'المكتسب',
-                              money(earned),
-                              const Color(0xFF7C3AED),
-                            ),
-                            const SizedBox(height: 7),
-                            if (debtTotal > 0) ...[
-                              _settlementBalanceLine(
-                                'إجمالي الذمة',
-                                money(debtTotal),
-                                const Color(0xFFE11D48),
-                              ),
-                              const SizedBox(height: 7),
-                            ],
-                            _settlementBalanceLine(
-                              'المسدد سابقاً',
-                              money(settled),
-                              const Color(0xFF0088FF),
-                            ),
-                            const Divider(height: 18),
-                            _settlementBalanceLine(
-                              'المتبقي للتسوية',
-                              money(remaining),
-                              remaining > 0
-                                  ? const Color(0xFF16A34A)
-                                  : const Color(0xFF667085),
-                              strong: true,
-                            ),
-                            const SizedBox(height: 5),
-                            Align(
-                              alignment: AlignmentDirectional.centerStart,
-                              child: Text(
-                                '$ordersCount حركة مالية محسوبة',
-                                style: const TextStyle(
-                                  color: Color(0xFF667085),
-                                  fontSize: 11,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: amount,
-                        enabled: remaining > 0,
-                        keyboardType: TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        onChanged: (_) => setLocal(() {}),
-                        decoration: InputDecoration(
-                          labelText: 'مبلغ التسوية',
-                          prefixIcon: const Icon(Icons.payments_rounded),
-                          helperText: remaining > 0
-                              ? 'الحد الأعلى: ${money(remaining)}'
-                              : 'لا يوجد رصيد قابل للتسوية',
-                          errorText: entered > remaining && remaining > 0
-                              ? 'المبلغ أكبر من الرصيد المتبقي'
-                              : null,
-                          suffixIcon: remaining > 0
-                              ? TextButton(
-                                  onPressed: () {
-                                    amount.text = remaining
-                                        .toStringAsFixed(
-                                          remaining % 1 == 0 ? 0 : 2,
-                                        );
-                                    setLocal(() {});
-                                  },
-                                  child: const Text('كامل'),
-                                )
-                              : null,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      DropdownButtonFormField<String>(
-                        initialValue: method,
-                        decoration: const InputDecoration(
-                          labelText: 'طريقة الدفع',
-                          prefixIcon: Icon(Icons.credit_card_rounded),
-                        ),
-                        items: const [
-                          DropdownMenuItem(
-                            value: 'cash',
-                            child: Text('نقدي'),
-                          ),
-                          DropdownMenuItem(
-                            value: 'transfer',
-                            child: Text('تحويل'),
-                          ),
-                        ],
-                        onChanged: (v) {
-                          if (v != null) setLocal(() => method = v);
-                        },
-                      ),
-                      const SizedBox(height: 10),
-                      TextField(
-                        controller: note,
-                        minLines: 1,
-                        maxLines: 3,
-                        decoration: const InputDecoration(
-                          labelText: 'ملاحظة',
-                          prefixIcon: Icon(Icons.edit_note_rounded),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('إلغاء'),
-              ),
-              FilledButton.icon(
-                onPressed: validAmount
-                    ? () {
-                        Navigator.pop(dialogContext, {
-                          'party_id': partyId,
-                          'role': role,
-                          'amount': entered,
-                          'method': method,
-                          'note': note.text.trim(),
-                          'remaining': remaining,
-                          'party_name':
-                              '${balance?['party_name'] ?? _financePartyName(role, partyId)}',
-                        });
-                      }
-                    : null,
-                icon: const Icon(Icons.check_circle_rounded),
-                label: const Text('متابعة'),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-
-    amount.dispose();
-    note.dispose();
-    if (result == null) return;
-
-    final value = number(result['amount']);
-    final remainingBefore = number(result['remaining']);
-    final partyName = '${result['party_name'] ?? 'الحساب'}';
-    final remainingAfter = (remainingBefore - value).clamp(
-      0,
-      double.infinity,
-    );
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (confirmContext) => AlertDialog(
-        title: const Text('تأكيد التسوية'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              partyName,
-              style: const TextStyle(
-                color: Color(0xFF143B68),
-                fontSize: 16,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-            const SizedBox(height: 12),
-            _settlementBalanceLine(
-              'الرصيد قبل',
-              money(remainingBefore),
-              const Color(0xFFE11D48),
-            ),
-            const SizedBox(height: 7),
-            _settlementBalanceLine(
-              'مبلغ التسوية',
-              money(value),
-              const Color(0xFF0088FF),
-              strong: true,
-            ),
-            const SizedBox(height: 7),
-            _settlementBalanceLine(
-              'المتبقي بعد',
-              money(remainingAfter),
-              const Color(0xFF16A34A),
-              strong: true,
-            ),
-            const SizedBox(height: 12),
-            const Text(
-              'بعد التأكيد سيتم إنشاء سند تسوية مالي رسمي.',
-              style: TextStyle(
-                color: Color(0xFF667085),
-                fontSize: 12,
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(confirmContext, false),
-            child: const Text('رجوع'),
-          ),
-          FilledButton.icon(
-            onPressed: () => Navigator.pop(confirmContext, true),
-            icon: const Icon(Icons.verified_rounded),
-            label: const Text('تأكيد التسوية'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed != true) return;
-
-    try {
-      final response = await widget.repository.adminRecordSettlement(
-        role: '${result['role']}',
-        partyId: '${result['party_id']}',
-        amount: value,
-        method: '${result['method']}',
-        note: '${result['note'] ?? ''}',
-      );
-      await load();
-      _snack(
-        'تم تثبيت التسوية • المتبقي: ${money(response['remaining_after'] ?? remainingAfter)}',
-      );
-    } catch (e) {
-      _snack('$e'.replaceFirst('Exception: ', ''));
-    }
-  }
-
-  Widget _settlementBalanceLine(
-    String label,
-    String value,
-    Color valueColor, {
-    bool strong = false,
-  }) {
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            label,
-            style: TextStyle(
-              color: const Color(0xFF667085),
-              fontWeight: strong ? FontWeight.w900 : FontWeight.w700,
-            ),
-          ),
-        ),
-        Text(
-          value,
-          style: TextStyle(
-            color: valueColor,
-            fontSize: strong ? 15 : 13,
-            fontWeight: FontWeight.w900,
-          ),
-        ),
-      ],
-    );
-  }
-
   void _snack(String text) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
-  }
-
-  Widget _line(String label, String value) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 3),
-    child: Row(
-      children: [
-        SizedBox(
-          width: 82,
-          child: Text(label, style: TextStyle(color: Colors.grey.shade600)),
-        ),
-        Expanded(
-          child: Text(
-            value,
-            style: const TextStyle(fontWeight: FontWeight.w700),
-          ),
-        ),
-      ],
-    ),
-  );
-
-  static String _date(dynamic value) {
-    final s = '${value ?? ''}';
-    return s.length >= 10 ? s.substring(0, 10) : s;
   }
 
   static String _status(String s) => switch (s) {
@@ -3310,23 +1935,3 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     'rejected' => 'مرفوض',
     _ => s,
   };
-
-  static String _roleLabel(String r) => switch (r) {
-    'admin' => 'إدارة',
-    'accountant' => 'حسابات',
-    'teacher' => 'مدرس',
-    'library' => 'مكتبة',
-    'courier' || 'delegate' => 'مندوب',
-    'printer' => 'مطبعة',
-    _ => r,
-  };
-
-  static IconData _roleIcon(String r) => switch (r) {
-    'teacher' => Icons.school_rounded,
-    'library' => Icons.store_rounded,
-    'courier' || 'delegate' => Icons.delivery_dining_rounded,
-    'printer' => Icons.print_rounded,
-    'accountant' => Icons.calculate_rounded,
-    _ => Icons.person_rounded,
-  };
-}
