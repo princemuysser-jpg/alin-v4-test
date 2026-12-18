@@ -40,7 +40,7 @@ class AlinTheme {
 
   static TextTheme _text(TextTheme base) {
     try {
-      return GoogleFonts.cairoTextTheme(base);
+      return GoogleFonts.almaraiTextTheme(base);
     } catch (_) {
       return base;
     }
