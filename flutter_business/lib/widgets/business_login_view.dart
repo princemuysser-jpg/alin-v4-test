@@ -94,7 +94,7 @@ class _BusinessLoginViewState extends State<BusinessLoginView> {
               padding: const EdgeInsets.fromLTRB(24, 28, 24, 64),
               child: Column(
                 children: [
-                  _logo(68),
+                  const BusinessBrandLogo(width: 150),
                   const SizedBox(height: 14),
                   const Text(
                     'منصة الين للأعمال',
@@ -145,7 +145,7 @@ class _BusinessLoginViewState extends State<BusinessLoginView> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _logo(88),
+                      const BusinessBrandLogo(width: 340, wide: true),
                       const SizedBox(height: 28),
                       const Text(
                         'منصة الين للأعمال',
@@ -203,16 +203,6 @@ class _BusinessLoginViewState extends State<BusinessLoginView> {
         ),
       ),
     ],
-  );
-
-  Widget _logo(double size) => Container(
-    padding: EdgeInsets.all(size * .14),
-    decoration: BoxDecoration(
-      color: Colors.white.withValues(alpha: .12),
-      borderRadius: BorderRadius.circular(size * .3),
-      border: Border.all(color: Colors.white.withValues(alpha: .2)),
-    ),
-    child: BusinessAppMark(size: size),
   );
 
   Widget _feature(IconData icon, String title, String text) => Padding(
