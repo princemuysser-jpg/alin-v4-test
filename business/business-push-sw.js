@@ -8,7 +8,7 @@ self.addEventListener('push',event=>{
   const match=raw.match(/[?&](?:order|order_id)=([^&]+)/);
   if(match)target.searchParams.set('order',decodeURIComponent(match[1]));
   const options={body:String(data.body||data.message||'وصل طلب جديد').slice(0,500),tag:String(data.tag||data.notification_id||'alin-business-order'),renotify:true,requireInteraction:true,
-    icon:'./favicon.svg',badge:'./favicon.svg',vibrate:[350,150,350,150,600],data:{url:target.href}};
+    icon:'./icons/business-icon-192.png',badge:'./icons/business-icon-192.png',vibrate:[350,150,350,150,600],data:{url:target.href}};
   event.waitUntil(Promise.all([
     self.registration.showNotification(title,options),
     clients.matchAll({type:'window',includeUncontrolled:true}).then(windows=>{
