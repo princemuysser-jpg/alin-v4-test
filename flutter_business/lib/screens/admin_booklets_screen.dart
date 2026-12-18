@@ -1,4 +1,5 @@
 import 'dart:math';
+import '../core/business_format.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -24,7 +25,7 @@ class _AdminBookletsScreenState extends State<AdminBookletsScreen> {
   SupabaseClient get client => widget.repository.client;
   String text(dynamic value) => '${value ?? ''}'.trim();
   num amount(dynamic value) => num.tryParse('$value') ?? 0;
-  String money(dynamic value) => '${amount(value).round()} د.ع';
+  String money(dynamic value) => BusinessFormat.money(value);
 
   @override
   void initState() {

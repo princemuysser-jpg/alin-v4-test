@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/business_format.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
@@ -61,7 +62,7 @@ class GroupedOrderReceiptCard extends StatelessWidget {
   });
 
   num _n(dynamic value) => receiptNumberValue(value);
-  String _money(dynamic value) => '${_n(value).round()} د.ع';
+  String _money(dynamic value) => BusinessFormat.money(value);
 
   List<Map<String, dynamic>> get _items =>
       (order['_items'] as List?)?.cast<Map<String, dynamic>>() ??

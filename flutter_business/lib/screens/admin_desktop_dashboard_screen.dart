@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/business_format.dart';
 
 import '../data/business_finance_repository.dart';
 import '../data/business_repository.dart';
@@ -46,7 +47,7 @@ class _AdminDesktopDashboardScreenState
   }
 
   num _n(dynamic value) => num.tryParse('$value') ?? 0;
-  String _money(dynamic value) => '${_n(value).round()} د.ع';
+  String _money(dynamic value) => BusinessFormat.money(value);
 
   Future<void> load() async {
     setState(() {

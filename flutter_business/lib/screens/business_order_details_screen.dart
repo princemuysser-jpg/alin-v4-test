@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/business_format.dart';
 import 'package:flutter/services.dart';
 
 import '../data/business_notification_repository.dart';
@@ -55,7 +56,7 @@ class _BusinessOrderDetailsScreenState extends State<BusinessOrderDetailsScreen>
   }
 
   num _number(dynamic value) => num.tryParse('$value') ?? 0;
-  String _money(dynamic value) => '${_number(value).round()} د.ع';
+  String _money(dynamic value) => BusinessFormat.money(value);
 
 
   Future<void> _copyText(String value, String label) async {

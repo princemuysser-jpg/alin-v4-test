@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/business_format.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
@@ -33,7 +34,7 @@ class _AdminPartyStatementScreenState
   DateTime? toDate;
 
   num n(dynamic value) => num.tryParse('$value') ?? 0;
-  String money(dynamic value) => '${n(value).round()} د.ع';
+  String money(dynamic value) => BusinessFormat.money(value);
 
   String get role {
     final raw = '${widget.account['role'] ?? ''}'.toLowerCase();

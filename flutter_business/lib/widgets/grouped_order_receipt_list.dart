@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import '../core/business_format.dart';
 
 import 'package:flutter/material.dart';
 import 'package:pdf/pdf.dart';
@@ -31,7 +32,7 @@ class _GroupedOrderReceiptListTileState
   bool printing = false;
 
   num _n(dynamic value) => receiptNumberValue(value);
-  String _money(dynamic value) => '${_n(value).round()} د.ع';
+  String _money(dynamic value) => BusinessFormat.money(value);
 
   List<Map<String, dynamic>> get _items =>
       (widget.order['_items'] as List?)?.cast<Map<String, dynamic>>() ??

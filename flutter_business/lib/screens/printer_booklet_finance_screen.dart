@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/business_format.dart';
 
 import '../data/business_repository.dart';
 import '../models/business_account.dart';
@@ -32,7 +33,7 @@ class _PrinterBookletFinanceScreenState
   }
 
   num n(dynamic value) => num.tryParse('$value') ?? 0;
-  String money(dynamic value) => '${n(value).round()} د.ع';
+  String money(dynamic value) => BusinessFormat.money(value);
 
   List<Map<String, dynamic>> listOf(String key) {
     final raw = summary[key];

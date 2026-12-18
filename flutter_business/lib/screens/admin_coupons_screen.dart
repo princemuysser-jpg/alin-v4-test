@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/business_format.dart';
 
 import '../data/business_repository.dart';
 import '../widgets/business_brand.dart';
@@ -26,7 +27,7 @@ class _AdminCouponsScreenState extends State<AdminCouponsScreen> {
   }
 
   num n(dynamic value) => num.tryParse('$value') ?? 0;
-  String money(dynamic value) => '${n(value).round()} د.ع';
+  String money(dynamic value) => BusinessFormat.money(value);
 
   int used(Map<String, dynamic> row) =>
       n(row['used_count'] ?? row['usage_count']).round();

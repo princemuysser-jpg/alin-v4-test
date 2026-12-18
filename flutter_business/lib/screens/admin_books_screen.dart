@@ -1,4 +1,5 @@
 import 'package:file_picker/file_picker.dart';
+import '../core/business_format.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -33,7 +34,7 @@ class _AdminBooksScreenState extends State<AdminBooksScreen> {
   }
 
   num n(dynamic value) => num.tryParse('$value') ?? 0;
-  String money(dynamic value) => '${n(value).round()} د.ع';
+  String money(dynamic value) => BusinessFormat.money(value);
 
   Future<void> load() async {
     setState(() {

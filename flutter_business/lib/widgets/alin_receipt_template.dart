@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import '../core/business_format.dart';
 
 import 'package:flutter/material.dart';
 import 'package:pdf/pdf.dart';
@@ -8,7 +9,7 @@ import 'package:printing/printing.dart';
 import 'business_brand.dart';
 
 num _receiptNum(dynamic value) => num.tryParse('$value') ?? 0;
-String _receiptMoney(dynamic value) => '${_receiptNum(value).round()} د.ع';
+String _receiptMoney(dynamic value) => BusinessFormat.money(value);
 
 String _receiptDate(dynamic value) {
   final raw = '${value ?? ''}'.trim();

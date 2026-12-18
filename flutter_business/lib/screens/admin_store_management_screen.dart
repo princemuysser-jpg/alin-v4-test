@@ -1,4 +1,5 @@
 import 'dart:math';
+import '../core/business_format.dart';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
@@ -54,7 +55,7 @@ class _AdminStoreManagementScreenState
   }
 
   num _n(dynamic value) => num.tryParse('$value') ?? 0;
-  String _money(dynamic value) => '${_n(value).round()} د.ع';
+  String _money(dynamic value) => BusinessFormat.money(value);
 
   Future<void> load() async {
     setState(() {

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/business_format.dart';
 
 import '../data/admin_delivery_pricing_repository.dart';
 import '../data/business_repository.dart';
@@ -57,7 +58,7 @@ class _AdminDeliveryPricingScreenState extends State<AdminDeliveryPricingScreen>
   }
 
   num n(dynamic v) => num.tryParse('$v') ?? 0;
-  String money(dynamic v) => '${n(v).round()} د.ع';
+  String money(dynamic v) => BusinessFormat.money(v);
 
   Future<void> editArea([Map<String, dynamic>? area]) async {
     final name = TextEditingController(text: '${area?['name'] ?? ''}');

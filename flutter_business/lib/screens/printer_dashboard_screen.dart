@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/business_format.dart';
 import '../data/business_repository.dart';
 import '../models/business_account.dart';
 import '../widgets/business_role_navigation.dart';
@@ -50,7 +51,7 @@ class _PrinterDashboardScreenState extends State<PrinterDashboardScreen> {
   }
 
   num number(dynamic value) => num.tryParse('$value') ?? 0;
-  String money(dynamic value) => '${number(value).round()} د.ع';
+  String money(dynamic value) => BusinessFormat.money(value);
 
   List<Map<String, dynamic>> listOf(String key) {
     final raw = summary[key];

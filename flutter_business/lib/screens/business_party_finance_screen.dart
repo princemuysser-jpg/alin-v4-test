@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/business_format.dart';
 
 import '../data/business_finance_repository.dart';
 import '../data/business_repository.dart';
@@ -29,7 +30,7 @@ class _BusinessPartyFinanceScreenState extends State<BusinessPartyFinanceScreen>
   }
 
   num n(dynamic value) => num.tryParse('$value') ?? 0;
-  String money(dynamic value) => '${n(value).round()} د.ع';
+  String money(dynamic value) => BusinessFormat.money(value);
 
   @override
   void initState() {

@@ -1,14 +1,19 @@
 import 'package:flutter/material.dart';
 
+import '../core/business_format.dart';
 import '../data/business_repository.dart';
 import '../models/business_account.dart';
+import '../widgets/admin_ui.dart';
+import '../widgets/business_brand.dart';
 import 'business_notifications_screen.dart';
 import 'library_dashboard_screen.dart';
 import 'printer_dashboard_screen.dart';
 import 'printer_booklet_finance_screen.dart';
 import 'printer_settings_screen.dart';
 
-class PrinterDualDashboardScreen extends StatelessWidget {
+/// Printer home: the two separate systems (book supply and booklet printing)
+/// side by side, each with its key money figure and a way in.
+class PrinterDualDashboardScreen extends StatefulWidget {
   final BusinessRepository repository;
   final BusinessAccount account;
   final Future<void> Function() onLogout;
@@ -20,18 +25,50 @@ class PrinterDualDashboardScreen extends StatelessWidget {
     required this.onLogout,
   });
 
-  Future<void> _open(
-    BuildContext context,
-    Widget page,
-  ) async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => page),
-    );
+  @override
+  State<PrinterDualDashboardScreen> createState() =>
+      _PrinterDualDashboardScreenState();
+}
+
+class _PrinterDualDashboardScreenState
+    extends State<PrinterDualDashboardScreen> {
+  BusinessRepository get repository => widget.repository;
+  BusinessAccount get account => widget.account;
+  Future<void> Function() get onLogout => widget.onLogout;
+
+  /// Null until loaded, or when the finance summary is unavailable.
+  Map<String, dynamic>? summary;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final data = await repository.dashboardSummary(account);
+      if (mounted) setState(() => summary = data);
+    } catch (_) {
+      if (mounted) setState(() => summary = null);
+    }
+  }
+
+  num? _value(String key) {
+    final source = summary;
+    if (source == null || !source.containsKey(key)) return null;
+    return num.tryParse('${source[key]}') ?? 0;
+  }
+
+  Future<void> _open(BuildContext context, Widget page) async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+    await _load();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: BusinessBrand.runtimeBackground,
       appBar: AppBar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -55,18 +92,6 @@ class PrinterDualDashboardScreen extends StatelessWidget {
             ),
             icon: const Icon(Icons.notifications_rounded),
           ),
-          IconButton(
-            tooltip: 'الإعدادات',
-            onPressed: () => _open(
-              context,
-              PrinterSettingsScreen(
-                repository: repository,
-                account: account,
-                onLogout: onLogout,
-              ),
-            ),
-            icon: const Icon(Icons.settings_rounded),
-          ),
           PopupMenuButton<String>(
             onSelected: (value) {
               if (value == 'logout') onLogout();
@@ -78,288 +103,204 @@ class PrinterDualDashboardScreen extends StatelessWidget {
         ],
       ),
       body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final desktop = constraints.maxWidth >= 850;
-            return ListView(
-              padding: EdgeInsets.symmetric(
-                horizontal: desktop ? 48 : 16,
-                vertical: 20,
-              ),
-              children: [
-                Container(
-                  padding: EdgeInsets.all(desktop ? 28 : 20),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF143B68), Color(0xFF255B91)],
+        child: RefreshIndicator(
+          onRefresh: _load,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final wide = constraints.maxWidth >= 850;
+              final books = _system(
+                title: 'توريد الكتب',
+                hint: 'الكتب اللي تجهزها للمنصة',
+                figure: 'مستحقك',
+                value: _value('book_supply_pending'),
+                color: AdminUi.tealText,
+                extra: _value('book_orders_count') == null
+                    ? null
+                    : '${BusinessFormat.grouped(_value('book_orders_count'))} طلب كتب',
+                button: 'فتح توريد الكتب',
+                onTap: () => _open(
+                  context,
+                  PrinterDashboardScreen(
+                    repository: repository,
+                    account: account,
+                    onLogout: onLogout,
+                  ),
+                ),
+              );
+              final booklets = _system(
+                title: 'الملازم والطباعة',
+                hint: 'طلبات الطلاب اللي تطبعها وتسلمها',
+                figure: 'بذمتك للإدارة',
+                value: _value('collector_remaining'),
+                color: AdminUi.redText,
+                extra: _value('collector_settled') == null
+                    ? null
+                    : 'سلّمت ${BusinessFormat.money(_value('collector_settled'))}',
+                button: 'فتح طلبات الملازم',
+                onTap: () => _open(
+                  context,
+                  LibraryDashboardScreen(
+                    repository: repository,
+                    account: account,
+                    onLogout: onLogout,
+                  ),
+                ),
+              );
+              return AdminUi.page(
+                wide: wide,
+                children: [
+                  Text(
+                    'هلا ${account.name}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: wide ? 26 : 22,
+                      fontWeight: FontWeight.w800,
+                      color: BusinessBrand.ink,
                     ),
-                    borderRadius: BorderRadius.circular(24),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'مرحباً ${account.name}',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: desktop ? 26 : 21,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      const Text(
-                        'حساب المطبعة يحتوي نظامين مستقلين. اختر النظام الذي تريد العمل عليه.',
-                        style: TextStyle(color: Colors.white70),
-                      ),
-                    ],
+                  const Text(
+                    'حساب الكتب منفصل عن حساب الملازم، وكل واحد إله تسوياته',
+                    style: TextStyle(color: BusinessBrand.muted),
                   ),
-                ),
-                const SizedBox(height: 18),
-                if (desktop)
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(child: _bookSupplyCard(context)),
-                      const SizedBox(width: 16),
-                      Expanded(child: _bookletCard(context)),
-                    ],
-                  )
-                else ...[
-                  _bookSupplyCard(context),
                   const SizedBox(height: 14),
-                  _bookletCard(context),
-                ],
-                const SizedBox(height: 22),
-                const Text(
-                  'الخيارات',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
-                ),
-                const SizedBox(height: 10),
-                LayoutBuilder(
-                  builder: (context, box) {
-                    final columns = box.maxWidth >= 900
-                        ? 4
-                        : box.maxWidth >= 560
-                        ? 2
-                        : 1;
-                    final spacing = 10.0;
-                    final width =
-                        (box.maxWidth - (spacing * (columns - 1))) / columns;
-                    final tools = <Widget>[
-                      _toolCard(
-                        icon: Icons.notifications_rounded,
-                        title: 'الإشعارات',
-                        subtitle: 'عرض التنبيهات وتحديدها كمقروءة',
-                        onTap: () => _open(
-                          context,
-                          BusinessNotificationsScreen(repository: repository),
-                        ),
+                  if (wide)
+                    IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(child: books),
+                          const SizedBox(width: 16),
+                          Expanded(child: booklets),
+                        ],
                       ),
-                      _toolCard(
-                        icon: Icons.auto_stories_rounded,
-                        title: 'حساب الملازم',
-                        subtitle: 'المبيعات والربح والذمة وتسويات الملازم',
-                        onTap: () => _open(
-                          context,
-                          PrinterBookletFinanceScreen(
-                            repository: repository,
-                            account: account,
-                          ),
-                        ),
-                      ),
-                      _toolCard(
-                        icon: Icons.menu_book_rounded,
-                        title: 'حساب الكتب',
-                        subtitle: 'توريد الكتب والمستحقات والتسويات',
-                        onTap: () => _open(
-                          context,
-                          PrinterDashboardScreen(
-                            repository: repository,
-                            account: account,
-                            onLogout: onLogout,
-                          ),
-                        ),
-                      ),
-                      _toolCard(
-                        icon: Icons.settings_rounded,
-                        title: 'الإعدادات',
-                        subtitle: 'حالة استقبال الملازم وبيانات المطبعة',
-                        onTap: () => _open(
-                          context,
-                          PrinterSettingsScreen(
-                            repository: repository,
-                            account: account,
-                            onLogout: onLogout,
-                          ),
-                        ),
-                      ),
-                      _toolCard(
-                        icon: Icons.receipt_long_rounded,
-                        title: 'الطلبات والملازم',
-                        subtitle: 'استلام وتجهيز وطباعة وتسليم الملازم',
-                        onTap: () => _open(
-                          context,
-                          LibraryDashboardScreen(
-                            repository: repository,
-                            account: account,
-                            onLogout: onLogout,
-                          ),
-                        ),
-                      ),
-                    ];
-                    return Wrap(
-                      spacing: spacing,
-                      runSpacing: spacing,
-                      children: tools
-                          .map((tool) => SizedBox(width: width, child: tool))
-                          .toList(),
-                    );
-                  },
-                ),
-                const SizedBox(height: 20),
-                const Card(
-                  child: Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    )
+                  else ...[
+                    books,
+                    const SizedBox(height: 12),
+                    booklets,
+                  ],
+                  const SizedBox(height: 16),
+                  AdminUi.panel(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Icon(Icons.info_outline_rounded),
-                        SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            'حساب توريد الكتب مستقل عن حساب الملازم. تسويات مورد الكتب لا تختلط بأرباح وذمة طلبات الملازم.',
+                        _link(
+                          Icons.auto_stories_rounded,
+                          'حساب الملازم',
+                          'المبيعات والربح والذمة وتسويات الملازم',
+                          () => _open(
+                            context,
+                            PrinterBookletFinanceScreen(
+                              repository: repository,
+                              account: account,
+                            ),
+                          ),
+                        ),
+                        _link(
+                          Icons.settings_rounded,
+                          'الإعدادات',
+                          'استقبال الملازم وبيانات المطبعة',
+                          () => _open(
+                            context,
+                            PrinterSettingsScreen(
+                              repository: repository,
+                              account: account,
+                              onLogout: onLogout,
+                            ),
                           ),
                         ),
                       ],
                     ),
                   ),
-                ),
-              ],
-            );
-          },
-        ),
-      ),
-    );
-  }
-
-  Widget _bookSupplyCard(BuildContext context) {
-    return _systemCard(
-      context,
-      icon: Icons.menu_book_rounded,
-      title: 'نظام توريد الكتب',
-      subtitle: 'توريد الكتب، مستحقات المورد، الذمة، التسويات والوصولات.',
-      button: 'فتح توريد الكتب',
-      onTap: () => _open(
-        context,
-        PrinterDashboardScreen(
-          repository: repository,
-          account: account,
-          onLogout: onLogout,
-        ),
-      ),
-    );
-  }
-
-  Widget _bookletCard(BuildContext context) {
-    return _systemCard(
-      context,
-      icon: Icons.print_rounded,
-      title: 'نظام الملازم والطباعة',
-      subtitle: 'يظهر اسم المطبعة مع المكتبات، وتستقبل طلبات الملازم وتجهزها وتطبعها وتسلمها، مع حساب ملازم مستقل.',
-      button: 'فتح نظام الملازم',
-      onTap: () => _open(
-        context,
-        LibraryDashboardScreen(
-          repository: repository,
-          account: account,
-          onLogout: onLogout,
-        ),
-      ),
-    );
-  }
-
-  Widget _toolCard({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-  }) {
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              CircleAvatar(child: Icon(icon)),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(fontWeight: FontWeight.w900),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      subtitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 11.5),
-                    ),
-                  ],
-                ),
-              ),
-              const Icon(Icons.chevron_left_rounded),
-            ],
+                ],
+              );
+            },
           ),
         ),
       ),
     );
   }
 
-  Widget _systemCard(
-    BuildContext context, {
-    required IconData icon,
+  Widget _system({
     required String title,
-    required String subtitle,
+    required String hint,
+    required String figure,
+    required num? value,
+    required Color color,
+    required String? extra,
     required String button,
     required VoidCallback onTap,
-  }) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            CircleAvatar(
-              radius: 27,
-              child: Icon(icon, size: 29),
+  }) => AdminUi.panel(
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: BusinessBrand.ink,
             ),
-            const SizedBox(height: 16),
+          ),
+          Text(hint, style: const TextStyle(color: BusinessBrand.muted)),
+          const SizedBox(height: 12),
+          Text(figure, style: const TextStyle(fontWeight: FontWeight.w700)),
+          AdminUi.amount(value, size: 24, color: color),
+          if (extra != null)
             Text(
-              title,
-              style: const TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w900,
-              ),
+              extra,
+              style: const TextStyle(fontSize: 13, color: BusinessBrand.muted),
             ),
-            const SizedBox(height: 8),
-            Text(subtitle),
-            const SizedBox(height: 20),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: onTap,
-                icon: const Icon(Icons.arrow_forward_rounded),
-                label: Text(button),
-              ),
-            ),
-          ],
-        ),
+          const SizedBox(height: 14),
+          FilledButton(
+            onPressed: onTap,
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+            child: Text(button),
+          ),
+        ],
       ),
-    );
-  }
+    ),
+  );
+
+  Widget _link(
+    IconData icon,
+    String title,
+    String subtitle,
+    VoidCallback onTap,
+  ) => InkWell(
+    onTap: onTap,
+    child: Container(
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: BusinessBrand.border)),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Row(
+        children: [
+          Icon(icon, color: BusinessBrand.muted),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                Text(
+                  subtitle,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: BusinessBrand.muted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Icon(Icons.chevron_left_rounded, color: BusinessBrand.muted),
+        ],
+      ),
+    ),
+  );
 }
