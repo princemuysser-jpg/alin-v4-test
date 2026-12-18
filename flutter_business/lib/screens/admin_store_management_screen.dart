@@ -1,4 +1,5 @@
 import 'dart:math';
+import '../widgets/delivery_time_field.dart';
 import '../core/business_format.dart';
 import 'dart:typed_data';
 
@@ -64,12 +65,7 @@ class _AdminStoreManagementScreenState
     });
     try {
       final values = await Future.wait([
-        client
-            .from('products')
-            .select(
-              'id,name,title,type,category,category_id,subcategory_id,price,sale_price,stock,low_stock_limit,description,details,image_path,images,status,deleted_at,created_at,updated_at',
-            )
-            .order('created_at', ascending: false),
+        _products(),
         client
             .from('categories')
             .select('id,type,name,status,sort_order,created_at,updated_at')
@@ -405,6 +401,9 @@ class _AdminStoreManagementScreenState
     final details = TextEditingController(
       text: '${existing?['details'] ?? ''}',
     );
+    final deliveryTime = TextEditingController(
+      text: '${existing?['delivery_time'] ?? ''}',
+    );
 
     String type = '${existing?['type'] ?? 'stationery'}';
     if (!['stationery', 'gift'].contains(type)) type = 'stationery';
@@ -586,6 +585,8 @@ class _AdminStoreManagementScreenState
                       decoration: const InputDecoration(labelText: 'التفاصيل'),
                     ),
                     const SizedBox(height: 10),
+                    DeliveryTimeField(controller: deliveryTime),
+                    const SizedBox(height: 6),
                     DropdownButtonFormField<String>(
                       initialValue: status,
                       decoration: const InputDecoration(labelText: 'الحالة'),
@@ -686,6 +687,7 @@ class _AdminStoreManagementScreenState
                           'low_stock_limit': _n(lowStock.text),
                           'description': description.text.trim(),
                           'details': details.text.trim(),
+                          ...deliveryTimeValue(deliveryTime.text, existing),
                           'image_path': imagePath.isEmpty ? null : imagePath,
                           'images': imagePath.isEmpty
                               ? <String>[]
@@ -711,6 +713,7 @@ class _AdminStoreManagementScreenState
     lowStock.dispose();
     description.dispose();
     details.dispose();
+    deliveryTime.dispose();
 
     if (result == null) return;
     try {
@@ -729,7 +732,23 @@ class _AdminStoreManagementScreenState
       await load();
       _snack(existing == null ? 'تمت إضافة المنتج' : 'تم تحديث المنتج');
     } catch (e) {
-      _snack('$e'.replaceFirst('Exception: ', ''));
+      _snack(deliveryTimeSaveError(e));
+    }
+  }
+
+  Future<List<dynamic>> _products() async {
+    const columns =
+        'id,name,title,type,category,category_id,subcategory_id,price,sale_price,stock,low_stock_limit,description,details,image_path,images,status,deleted_at,created_at,updated_at';
+    Future<List<dynamic>> read(String select) async => await client
+        .from('products')
+        .select(select)
+        .order('created_at', ascending: false);
+    try {
+      return await read('$columns,delivery_time');
+    } catch (error) {
+      // Before database step 027 the delivery_time column does not exist yet.
+      if (!'$error'.contains('delivery_time')) rethrow;
+      return read(columns);
     }
   }
 

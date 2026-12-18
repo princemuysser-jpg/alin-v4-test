@@ -2914,7 +2914,7 @@ window.Alin.helpers={
         subject:row.subject||'',grade:row.grade||'',category:'ملازم',categoryId:'CAT-BOOKLETS',subcategoryId:row.teacher_id?('TSC-'+String(row.teacher_id)):'',price:num(row.price),unitPrice:num(row.price),listPrice:num(row.original_price||row.price),originalPrice:num(row.original_price),
         stock:row.stock==null?null:num(row.stock),image:row.cover_path||row.image_path||'',cover:row.cover_path||row.image_path||'',
         created:row.created_at||'',sold:num(row.sales_count)||counts[`booklet:${row.id}`]||0,badge:row.badge||'',prep:num(row.prep_minutes),
-        dealPrice:num(row.deal_price||row.sale_price),dealStart:row.deal_start,dealEnd:row.deal_end,description:row.description||'',status:row.status
+        dealPrice:num(row.deal_price||row.sale_price),dealStart:row.deal_start,dealEnd:row.deal_end,description:row.description||'',status:row.status,deliveryTime:String(row.delivery_time||'').trim()
       };
     });
     const products=(window.db?.products||[]).filter(row=>statusVisible(row.status)).map(row=>{
@@ -2929,7 +2929,7 @@ window.Alin.helpers={
         images:(Array.isArray(row.images)?row.images:[]).map(String).filter(Boolean),
         stock:row.stock==null?null:num(row.stock),image:(Array.isArray(row.images)&&row.images[0])||row.image_path||row.cover_path||variants[0]?.image||'',cover:(Array.isArray(row.images)&&row.images[0])||row.image_path||row.cover_path||variants[0]?.image||'',created:row.created_at||'',
         sold:num(row.sales_count)||counts[`${row.type||'product'}:${row.id}`]||counts[`product:${row.id}`]||0,badge:row.badge||'',prep:num(row.prep_minutes),
-        dealPrice:num(row.deal_price||row.sale_price),dealStart:row.deal_start,dealEnd:row.deal_end,description:row.description||'',status:row.status
+        dealPrice:num(row.deal_price||row.sale_price),dealStart:row.deal_start,dealEnd:row.deal_end,description:row.description||'',status:row.status,deliveryTime:String(row.delivery_time||'').trim()
       };
     });
     return [...booklets,...products];
@@ -3218,7 +3218,7 @@ window.Alin.helpers={
         <div class="v99-badges">${badges(item).slice(0,2).map(label=>`<span class="v99-badge ${label==='كمية محدودة'?'stock':''}">${esc(label)}</span>`).join('')}</div>
         <h3><button class="v99-title-button" type="button" data-v99-action="details" data-kind="${esc(item.kind)}" data-id="${esc(item.id)}">${esc(item.title)}</button></h3>
         ${meta?`<p class="v99-card-subtitle">${esc(meta)}</p>`:'<p class="v99-card-subtitle is-empty">منتج من منصة آلين</p>'}
-        <div class="v99-card-meta"><span class="v99-stock ${stock.tone}"><i aria-hidden="true"></i>${esc(stock.text)}</span>${variants.length?`<span class="v99-variant-count">${fmt(variants.length)} تصاميم</span>`:''}${item.packPrice>0&&item.packSize>=2?`<span class="v99-pack-chip">باكيت ${fmt(item.packSize)}</span>`:''}</div>
+        <div class="v99-card-meta"><span class="v99-stock ${stock.tone}"><i aria-hidden="true"></i>${esc(stock.text)}</span>${variants.length?`<span class="v99-variant-count">${fmt(variants.length)} تصاميم</span>`:''}${item.packPrice>0&&item.packSize>=2?`<span class="v99-pack-chip">باكيت ${fmt(item.packSize)}</span>`:''}${item.deliveryTime?`<span class="v99-pack-chip alin-delivery-chip">🚚 ${esc(item.deliveryTime)}</span>`:''}</div>
         <div class="v99-card-price"><span class="alin-current-price"><strong>${fmt(price)} د.ع</strong>${hasPrevious?`<del title="السعر السابق">${fmt(previous)} د.ع</del>`:''}</span>${item.packPrice>0&&item.packSize>=2?`<small>الباكيت ${fmt(item.packPrice)} د.ع</small>`:''}</div>
         <div class="v99-actions"><button class="v99-primary" data-v99-action="details" data-kind="${esc(item.kind)}" data-id="${esc(item.id)}" aria-label="عرض تفاصيل ${esc(item.title)}">تفاصيل</button></div>
       </div>
@@ -3705,7 +3705,7 @@ window.Alin.helpers={
           ${item.description?`<p class="v99-detail-description">${esc(item.description)}</p>`:''}
           <section class="v99-detail-buybox" aria-label="خيارات الشراء">
             <div class="v99-detail-price"><div><small>السعر الحالي</small><strong>${fmt(current)} د.ع</strong>${hasPrevious?`<del>${fmt(previous)} د.ع</del>`:''}</div>${hasPrevious?`<span class="v99-detail-saving">توفير ${fmt(previous-current)} د.ع</span>`:''}${item.packPrice>0&&item.packSize>=2?`<div class="alin-pack-price"><small>سعر الباكيت</small><strong>${fmt(item.packPrice)} د.ع</strong><span>${fmt(item.packSize)} قطع</span></div>`:''}</div>
-            <div class="v99-detail-facts v99-detail-facts-stock-only"><span class="${out?'is-out':''}">${out?'غير متوفر حالياً':item.stock===null?'متاح للطلب':`متوفر بالمخزن: ${fmt(item.stock)} قطعة`}</span></div>
+            <div class="v99-detail-facts v99-detail-facts-stock-only"><span class="${out?'is-out':''}">${out?'غير متوفر حالياً':item.stock===null?'متاح للطلب':`متوفر بالمخزن: ${fmt(item.stock)} قطعة`}</span>${item.deliveryTime?`<span class="alin-delivery-time">🚚 مدة التوصيل: <b>${esc(item.deliveryTime)}</b></span>`:''}</div>
             ${variantSelector}
             ${item.kind!=='booklet'&&item.packPrice>0&&item.packSize>=2?`<div class="alin-purchase-type"><label><input type="radio" name="v99PurchaseType" value="unit" checked> <span><b>مفرد</b><small>${fmt(current)} د.ع</small></span></label><label><input type="radio" name="v99PurchaseType" value="pack"> <span><b>باكيت ${fmt(item.packSize)} قطع</b><small>${fmt(item.packPrice)} د.ع</small></span></label></div>`:''}
             <div class="v99-qty"><label for="v99DetailQty">الكمية</label><input id="v99DetailQty" type="number" min="1" max="99" value="1" inputmode="numeric"></div>

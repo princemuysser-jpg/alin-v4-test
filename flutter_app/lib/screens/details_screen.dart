@@ -415,6 +415,32 @@ class _DetailsScreenState extends State<DetailsScreen> {
               ],
             ),
           ),
+          if (item.deliveryTime.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+              decoration: BoxDecoration(
+                color: dark ? const Color(0xFF0B3A44) : AlinTheme.softCyan,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AlinTheme.cyan.withValues(alpha: .5)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.local_shipping_rounded, color: Color(0xFF0B8597)),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text.rich(
+                      TextSpan(children: [
+                        TextSpan(text: 'مدة التوصيل: ', style: TextStyle(color: dark ? const Color(0xFF9FE6F0) : const Color(0xFF0B6E7C))),
+                        TextSpan(text: item.deliveryTime, style: const TextStyle(fontWeight: FontWeight.w800)),
+                      ]),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           if (item.description.isNotEmpty) ...[
             const SizedBox(height: 20),
             Text(

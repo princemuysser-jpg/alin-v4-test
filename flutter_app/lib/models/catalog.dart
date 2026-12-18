@@ -90,6 +90,9 @@ class StoreItem {
   final num librarySharePercent;
   final List<VariantModel> variants;
 
+  /// Typed by the admin, e.g. «خلال 24 ساعة». Empty when not set.
+  final String deliveryTime;
+
   const StoreItem({
     required this.id,
     required this.kind,
@@ -112,6 +115,7 @@ class StoreItem {
     required this.teacherId,
     required this.librarySharePercent,
     required this.variants,
+    this.deliveryTime = '',
   });
 
   factory StoreItem.product(Map<String, dynamic> map, List<VariantModel> allVariants) {
@@ -152,6 +156,7 @@ class StoreItem {
       teacherId: _str(map['teacher_id']),
       librarySharePercent: 0,
       variants: allVariants.where((v) => v.productId == id).toList()..sort((a, b) => a.sortOrder.compareTo(b.sortOrder)),
+      deliveryTime: _str(map['delivery_time']),
     );
   }
 
@@ -182,6 +187,7 @@ class StoreItem {
       teacherId: _str(map['teacher_id']),
       librarySharePercent: _num(map['library_share_percent']),
       variants: const [],
+      deliveryTime: _str(map['delivery_time']),
     );
   }
 

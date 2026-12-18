@@ -164,7 +164,7 @@
         <div class="v99-badges">${badges(item).slice(0,2).map(label=>`<span class="v99-badge ${label==='كمية محدودة'?'stock':''}">${esc(label)}</span>`).join('')}</div>
         <h3><button class="v99-title-button" type="button" data-v99-action="details" data-kind="${esc(item.kind)}" data-id="${esc(item.id)}">${esc(item.title)}</button></h3>
         ${meta?`<p class="v99-card-subtitle">${esc(meta)}</p>`:'<p class="v99-card-subtitle is-empty">منتج من منصة آلين</p>'}
-        <div class="v99-card-meta"><span class="v99-stock ${stock.tone}"><i aria-hidden="true"></i>${esc(stock.text)}</span>${variants.length?`<span class="v99-variant-count">${fmt(variants.length)} تصاميم</span>`:''}${item.packPrice>0&&item.packSize>=2?`<span class="v99-pack-chip">باكيت ${fmt(item.packSize)}</span>`:''}</div>
+        <div class="v99-card-meta"><span class="v99-stock ${stock.tone}"><i aria-hidden="true"></i>${esc(stock.text)}</span>${variants.length?`<span class="v99-variant-count">${fmt(variants.length)} تصاميم</span>`:''}${item.packPrice>0&&item.packSize>=2?`<span class="v99-pack-chip">باكيت ${fmt(item.packSize)}</span>`:''}${item.deliveryTime?`<span class="v99-pack-chip alin-delivery-chip">🚚 ${esc(item.deliveryTime)}</span>`:''}</div>
         <div class="v99-card-price"><span class="alin-current-price"><strong>${fmt(price)} د.ع</strong>${hasPrevious?`<del title="السعر السابق">${fmt(previous)} د.ع</del>`:''}</span>${item.packPrice>0&&item.packSize>=2?`<small>الباكيت ${fmt(item.packPrice)} د.ع</small>`:''}</div>
         <div class="v99-actions"><button class="v99-primary" data-v99-action="details" data-kind="${esc(item.kind)}" data-id="${esc(item.id)}" aria-label="عرض تفاصيل ${esc(item.title)}">تفاصيل</button></div>
       </div>

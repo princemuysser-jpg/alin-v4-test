@@ -70,4 +70,12 @@ void main() {
     expect(AlinIcons.teacherTitle('أ. علي'), 'أ. علي');
     expect(AlinIcons.teacherTitle(''), '');
   });
+
+  test('delivery time comes from products and booklets', () {
+    final product = StoreItem.product({'id': 'P9', 'name': 'دفتر', 'price': 1000, 'delivery_time': ' خلال 24 ساعة '}, const []);
+    final booklet = StoreItem.booklet({'id': 'B9', 'title': 'ملزمة', 'price': 5000, 'delivery_time': 'خلال يومين'});
+    expect(product.deliveryTime, 'خلال 24 ساعة');
+    expect(booklet.deliveryTime, 'خلال يومين');
+    expect(_product().deliveryTime, '');
+  });
 }

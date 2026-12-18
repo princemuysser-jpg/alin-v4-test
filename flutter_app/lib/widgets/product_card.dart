@@ -83,6 +83,38 @@ class ProductCard extends StatelessWidget {
                         ),
                       if (soldOut)
                         const PositionedDirectional(top: 7, start: 7, child: _Tag(text: 'نفد', grey: true)),
+                      if (item.deliveryTime.isNotEmpty)
+                        PositionedDirectional(
+                          bottom: 6,
+                          start: 6,
+                          end: 6,
+                          child: Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: dark ? const Color(0xFF0B3A44) : Colors.white,
+                                borderRadius: BorderRadius.circular(9),
+                                border: Border.all(color: AlinTheme.cyan.withValues(alpha: .6)),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.local_shipping_rounded, size: 13, color: Color(0xFF0B8597)),
+                                  const SizedBox(width: 4),
+                                  Flexible(
+                                    child: Text(
+                                      item.deliveryTime,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: dark ? const Color(0xFF9FE6F0) : const Color(0xFF0B6E7C)),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
                       PositionedDirectional(
                         top: 6,
                         end: 6,

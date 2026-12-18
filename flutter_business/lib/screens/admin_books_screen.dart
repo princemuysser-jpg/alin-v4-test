@@ -1,4 +1,5 @@
 import 'package:file_picker/file_picker.dart';
+import '../widgets/delivery_time_field.dart';
 import '../core/business_format.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -175,6 +176,9 @@ class _AdminBooksScreenState extends State<AdminBooksScreen> {
     );
     final description = TextEditingController(
       text: '${existing?['description'] ?? existing?['details'] ?? ''}',
+    );
+    final deliveryTime = TextEditingController(
+      text: '${existing?['delivery_time'] ?? ''}',
     );
     String imagePath = '${existing?['image_path'] ?? existing?['image_url'] ?? ''}';
     String supplierType = '${existing?['supplier_type'] ?? 'platform'}';
@@ -397,6 +401,8 @@ class _AdminBooksScreenState extends State<AdminBooksScreen> {
                       decoration: const InputDecoration(labelText: 'وصف الكتاب'),
                     ),
                     const SizedBox(height: 8),
+                    DeliveryTimeField(controller: deliveryTime),
+                    const SizedBox(height: 4),
                     const Text(
                       'مورد الكتاب يكون منصة آلين أو مطبعة فقط، وأجرة المندوب مستقلة عن نسب الكتاب.',
                       style: TextStyle(color: BusinessBrand.muted),
@@ -471,6 +477,7 @@ class _AdminBooksScreenState extends State<AdminBooksScreen> {
                           'low_stock_limit': num.tryParse(lowStock.text.trim()) ?? 5,
                           'description': description.text.trim(),
                           'details': description.text.trim(),
+                          ...deliveryTimeValue(deliveryTime.text, existing),
                           'image_path': imagePath.trim().isEmpty ? null : imagePath.trim(),
                           'images': imagePath.trim().isEmpty ? <String>[] : [imagePath.trim()],
                           'platform_share_percent': supplierType == 'platform' ? 100 : p,
@@ -499,6 +506,7 @@ class _AdminBooksScreenState extends State<AdminBooksScreen> {
       platformShare,
       supplierShare,
       description,
+      deliveryTime,
     ]) {
       c.dispose();
     }
@@ -522,7 +530,7 @@ class _AdminBooksScreenState extends State<AdminBooksScreen> {
         _toast(existing == null ? 'تمت إضافة الكتاب' : 'تم تعديل الكتاب');
       }
     } catch (e) {
-      if (mounted) _toast('$e'.replaceFirst('Exception: ', ''));
+      if (mounted) _toast(deliveryTimeSaveError(e));
     }
   }
 

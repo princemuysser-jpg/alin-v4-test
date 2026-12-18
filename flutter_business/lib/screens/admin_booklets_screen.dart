@@ -1,4 +1,5 @@
 import 'dart:math';
+import '../widgets/delivery_time_field.dart';
 import '../core/business_format.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -129,7 +130,7 @@ class _AdminBookletsScreenState extends State<AdminBookletsScreen> {
   Future<void> edit([Map<String, dynamic>? existing]) async {
     if (busy || !mounted) return;
     final fields = <String, TextEditingController>{
-      for (final key in ['title','subject','grade','term','edition','price','admin_note'])
+      for (final key in ['title','subject','grade','term','edition','price','admin_note','delivery_time'])
         key: TextEditingController(text: text(existing?[key])),
       'platform_share_percent': TextEditingController(
         text: existing == null ? '20' : text(existing['platform_share_percent'])),
@@ -162,11 +163,13 @@ class _AdminBookletsScreenState extends State<AdminBookletsScreen> {
                         'teacher_share_percent','library_share_percent'}.contains(entry.key)
                         ? const TextInputType.numberWithOptions(decimal: true) : null,
                       maxLines: entry.key == 'admin_note' ? 2 : 1,
+                      maxLength: entry.key == 'delivery_time' ? 60 : null,
                       decoration: InputDecoration(labelText: switch(entry.key) {
                         'title' => 'اسم الملزمة *', 'subject' => 'المادة',
                         'grade' => 'الصف', 'term' => 'الفصل',
                         'edition' => 'الإصدار / السنة', 'price' => 'السعر بالدينار *',
                         'admin_note' => 'ملاحظات الإدارة',
+                        'delivery_time' => 'مدة التوصيل — اختياري (مثال: خلال 24 ساعة)',
                         'platform_share_percent' => 'حصة المنصة %',
                         'teacher_share_percent' => 'حصة المدرس %',
                         _ => 'حصة المكتبة %',
@@ -259,6 +262,7 @@ class _AdminBookletsScreenState extends State<AdminBookletsScreen> {
                     'status': selectedStatus, 'publish_status': selectedStatus,
                     'published': selectedStatus == 'published',
                     'is_published': selectedStatus == 'published',
+                    ...deliveryTimeValue(fields['delivery_time']!.text, existing),
                     '_pdf': pdf, '_cover': cover,
                   });
                 },
@@ -318,7 +322,7 @@ class _AdminBookletsScreenState extends State<AdminBookletsScreen> {
       for (final obj in uploaded) {
         try { await client.storage.from(obj.$1).remove([obj.$2]); } catch (_) {}
       }
-      notice(e);
+      notice(deliveryTimeSaveError(e));
     } finally {
       if (mounted) setState(() => busy = false);
     }

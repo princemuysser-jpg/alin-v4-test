@@ -187,12 +187,23 @@ class BusinessRepository {
   }
 
   Future<List<Map<String, dynamic>>> adminBooklets() async {
-    final raw = await client
-        .from('booklets')
-        .select('id,title,teacher_id,subject,grade,term,edition,year,price,teacher_share_percent,library_share_percent,platform_share_percent,status,publish_status,published,is_published,teacher_approved,admin_note,description,cover_path,file_name,deleted_at,created_at,updated_at')
-        .order('created_at', ascending: false)
-        .limit(500);
-    return (raw as List).cast<Map<String, dynamic>>();
+    const columns = 'id,title,teacher_id,subject,grade,term,edition,year,price,teacher_share_percent,library_share_percent,platform_share_percent,status,publish_status,published,is_published,teacher_approved,admin_note,description,cover_path,file_name,deleted_at,created_at,updated_at';
+    Future<List<Map<String, dynamic>>> read(String select) async {
+      final raw = await client
+          .from('booklets')
+          .select(select)
+          .order('created_at', ascending: false)
+          .limit(500);
+      return (raw as List).cast<Map<String, dynamic>>();
+    }
+
+    try {
+      return await read('$columns,delivery_time');
+    } catch (error) {
+      // Before database step 027 the delivery_time column does not exist yet.
+      if (!'$error'.contains('delivery_time')) rethrow;
+      return read(columns);
+    }
   }
 
   Future<List<Map<String, dynamic>>> adminProducts() async {
