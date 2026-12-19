@@ -7,6 +7,9 @@
 
 begin;
 
+-- An older copy with a different return type would block CREATE OR REPLACE.
+drop function if exists public.alin_admin_reassign_rejected_order(text,text);
+
 create or replace function public.alin_admin_reassign_rejected_order(
   p_order_id text,
   p_courier_id text
