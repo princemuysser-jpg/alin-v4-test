@@ -37,14 +37,9 @@ begin
   if not public.alin_store_item_visible(v_kind, v_new) then return new; end if;
   if v_old is not null and public.alin_store_item_visible(v_kind, v_old) then return new; end if;
 
-  v_name := left(coalesce(nullif(btrim(v_new->>'title'),''), nullif(btrim(v_new->>'name'),''), 'منتج جديد'), 90);
-  if v_kind = 'booklet' then
-    v_title := 'ملزمة جديدة 📘';
-    v_message := 'نزلت «' || v_name || '» بمنصة آلين. شوفها هسه واطلبها 👀';
-  else
-    v_title := 'منتج جديد 🛍️';
-    v_message := 'تم إضافة «' || v_name || '» بمنصة آلين. شوفه هسه 👀';
-  end if;
+  v_name := left(coalesce(nullif(btrim(v_new->>'title'),''), nullif(btrim(v_new->>'name'),''), 'منتج جديد بمنصة آلين'), 90);
+  v_title := 'تم إضافة منتج';
+  v_message := v_name;
 
   begin
     insert into public.notifications (id, title, message, role, account_id, type, link, status, created_by, created_at, expires_at)
