@@ -43,7 +43,7 @@ void main() {
     await tester.enterText(find.byType(TextField).at(5), '1000');
     await tester.pump();
     expect(l.text, '10');
-    await tester.enterText(find.byType(TextField).at(0), '35');
+    await tester.enterText(find.byType(TextField).at(0), '25');
     await tester.pump();
     expect(find.textContaining('باقي 5%'), findsOneWidget);
     await tester.tap(find.text('الباقي للمنصة'));
