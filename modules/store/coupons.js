@@ -5,6 +5,7 @@
 
   const STORAGE_KEY='ALIN_ACTIVE_COUPON';
   let activeCode='';
+  let restoring=false;
 
   function normalizeCode(value){
     return String(value ?? '').trim().toUpperCase().replace(/\s+/g,'');
@@ -22,6 +23,21 @@
     const result=await window.query('coupons');
     if(window.db && typeof window.db === 'object') window.db.coupons=Array.isArray(result)?result:[];
     return window.db.coupons;
+  }
+
+  /* The full coupon list is no longer public: one typed code is checked on the server. */
+  async function lookup(code){
+    const normalized=normalizeCode(code);
+    const client=window.sb||(window.AlinCloud&&window.AlinCloud.client?.());
+    if(!normalized||!client?.rpc)return null;
+    const {data,error}=await client.rpc('alin_public_coupon',{p_code:normalized});
+    if(error)throw error;
+    const row=data&&typeof data==='object'&&!Array.isArray(data)?data:null;
+    if(row&&window.db&&typeof window.db==='object'){
+      const list=Array.isArray(window.db.coupons)?window.db.coupons:[];
+      window.db.coupons=[...list.filter(item=>String(item?.id)!==String(row.id)),row];
+    }
+    return row;
   }
 
   function validCoupon(code){
@@ -85,7 +101,7 @@
 
   function getApplied(){
     const coupon=validCoupon(restoreCode());
-    if(!coupon&&activeCode)persist('');
+    if(!coupon&&activeCode&&!restoring)persist('');
     return coupon;
   }
 
@@ -122,6 +138,14 @@
     let coupon=validCoupon(code);
     if(!coupon){
       try{
+        await lookup(code);
+        coupon=validCoupon(code);
+      }catch(error){
+        console.warn('[ALIN coupons] lookup failed',error);
+      }
+    }
+    if(!coupon){
+      try{
         await refresh();
         coupon=validCoupon(code);
       }catch(error){
@@ -148,6 +172,7 @@
     rows,
     refresh,
     findValid:validCoupon,
+    lookup,
     calculateDiscount:lineDiscount,
     calculateCartDiscount:cartDiscount,
     getApplied,
@@ -164,4 +189,19 @@
   window.calculateCartCouponDiscount=cartDiscount;
   window.alinApplyCoupon=checkCoupon;
   window.clearAppliedCoupon=clear;
+
+  /* After a reload the applied code is checked again on the server so the cart keeps it. */
+  (function restoreAppliedCoupon(){
+    const code=restoreCode();
+    if(!code)return;
+    restoring=true;
+    const run=async()=>{
+      let coupon=validCoupon(code);
+      try{if(!coupon){await lookup(code);coupon=validCoupon(code)}}catch(_){}
+      restoring=false;
+      if(coupon)apply(coupon);else persist('');
+    };
+    // wait for the store client to be ready
+    setTimeout(run,1200);
+  })();
 })();
