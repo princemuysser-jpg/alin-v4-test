@@ -1,5 +1,6 @@
 import 'dart:math';
 import '../widgets/delivery_time_field.dart';
+import '../widgets/revenue_split_editor.dart';
 import '../core/business_format.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -132,12 +133,15 @@ class _AdminBookletsScreenState extends State<AdminBookletsScreen> {
     final fields = <String, TextEditingController>{
       for (final key in ['title','subject','grade','term','edition','price','admin_note','delivery_time'])
         key: TextEditingController(text: text(existing?[key])),
-      'platform_share_percent': TextEditingController(
-        text: existing == null ? '20' : text(existing['platform_share_percent'])),
-      'teacher_share_percent': TextEditingController(
-        text: existing == null ? '50' : text(existing['teacher_share_percent'])),
-      'library_share_percent': TextEditingController(
-        text: existing == null ? '30' : text(existing['library_share_percent'])),
+    };
+    String share(String key, String fallback) {
+      final value = num.tryParse(text(existing?[key]));
+      return existing == null || value == null ? fallback : splitPercentText(value);
+    }
+    final shares = <String, TextEditingController>{
+      'platform_share_percent': TextEditingController(text: share('platform_share_percent', '20')),
+      'teacher_share_percent': TextEditingController(text: share('teacher_share_percent', '50')),
+      'library_share_percent': TextEditingController(text: share('library_share_percent', '30')),
     };
     fields['price']!.text = fields['price']!.text.isEmpty ? '0' : fields['price']!.text;
     String teacherId = text(existing?['teacher_id']);
@@ -159,8 +163,7 @@ class _AdminBookletsScreenState extends State<AdminBookletsScreen> {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 9),
                     child: TextField(controller: entry.value,
-                      keyboardType: const {'price','platform_share_percent',
-                        'teacher_share_percent','library_share_percent'}.contains(entry.key)
+                      keyboardType: entry.key == 'price'
                         ? const TextInputType.numberWithOptions(decimal: true) : null,
                       maxLines: entry.key == 'admin_note' ? 2 : 1,
                       maxLength: entry.key == 'delivery_time' ? 60 : null,
@@ -169,12 +172,15 @@ class _AdminBookletsScreenState extends State<AdminBookletsScreen> {
                         'grade' => 'الصف', 'term' => 'الفصل',
                         'edition' => 'الإصدار / السنة', 'price' => 'السعر بالدينار *',
                         'admin_note' => 'ملاحظات الإدارة',
-                        'delivery_time' => 'مدة التوصيل — اختياري (مثال: خلال 24 ساعة)',
-                        'platform_share_percent' => 'حصة المنصة %',
-                        'teacher_share_percent' => 'حصة المدرس %',
-                        _ => 'حصة المكتبة %',
+                        _ => 'مدة التوصيل — اختياري (مثال: خلال 24 ساعة)',
                       })),
                   ),
+                RevenueSplitEditor(price: fields['price']!, parties: [
+                  SplitParty('المنصة', shares['platform_share_percent']!, Icons.storefront_rounded),
+                  SplitParty('المدرس', shares['teacher_share_percent']!, Icons.school_rounded),
+                  SplitParty('المكتبة', shares['library_share_percent']!, Icons.print_rounded),
+                ]),
+                const SizedBox(height: 10),
                 DropdownButtonFormField<String>(
                   key: ValueKey(teacherId),
                   initialValue: teachers.any((t) => text(t['id']) == teacherId)
@@ -241,18 +247,20 @@ class _AdminBookletsScreenState extends State<AdminBookletsScreen> {
               FilledButton(
                 onPressed: picking ? null : () {
                   final price = num.tryParse(fields['price']!.text.trim());
-                  final p = num.tryParse(fields['platform_share_percent']!.text.trim());
-                  final t = num.tryParse(fields['teacher_share_percent']!.text.trim());
-                  final l = num.tryParse(fields['library_share_percent']!.text.trim());
+                  final split = normalizeSplit([
+                    for (final key in ['platform_share_percent','teacher_share_percent','library_share_percent'])
+                      num.tryParse(shares[key]!.text.trim()),
+                  ]);
                   if (fields['title']!.text.trim().isEmpty || teacherId.isEmpty ||
-                      price == null || price < 0 || p == null || t == null || l == null ||
-                      p < 0 || t < 0 || l < 0 || p > 100 || t > 100 || l > 100 ||
-                      (p+t+l-100).abs() > .001 ||
+                      price == null || price < 0 || split == null ||
                       (existing == null && pdf == null)) {
-                    ScaffoldMessenger.of(dialogContext).showSnackBar(const SnackBar(
-                      content: Text('تحقق من الاسم والمدرس وPDF والسعر ومجموع النسب 100%')));
+                    ScaffoldMessenger.of(dialogContext).showSnackBar(SnackBar(
+                      content: Text(split == null
+                        ? 'تقسيم المبلغ لازم مجموعه 100% (المنصة + المدرس + المكتبة)'
+                        : 'تحقق من الاسم والمدرس وملف PDF والسعر')));
                     return;
                   }
+                  final p = split[0], t = split[1], l = split[2];
                   Navigator.pop(dialogContext, {
                     for (final key in ['title','subject','grade','term','edition','admin_note'])
                       key: fields[key]!.text.trim(),
@@ -274,7 +282,7 @@ class _AdminBookletsScreenState extends State<AdminBookletsScreen> {
       if (data == null || !mounted) return;
       await save(existing, data);
     } finally {
-      for (final c in fields.values) { c.dispose(); }
+      for (final c in [...fields.values, ...shares.values]) { c.dispose(); }
     }
   }
 

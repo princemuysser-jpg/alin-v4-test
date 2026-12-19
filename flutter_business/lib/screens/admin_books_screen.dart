@@ -1,5 +1,6 @@
 import 'package:file_picker/file_picker.dart';
 import '../widgets/delivery_time_field.dart';
+import '../widgets/revenue_split_editor.dart';
 import '../core/business_format.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -169,10 +170,10 @@ class _AdminBooksScreenState extends State<AdminBooksScreen> {
       text: '${existing?['low_stock_limit'] ?? 5}',
     );
     final platformShare = TextEditingController(
-      text: '${existing?['platform_share_percent'] ?? 100}',
+      text: splitPercentText(num.tryParse('${existing?['platform_share_percent']}') ?? 100),
     );
     final supplierShare = TextEditingController(
-      text: '${existing?['supplier_share_percent'] ?? 0}',
+      text: splitPercentText(num.tryParse('${existing?['supplier_share_percent']}') ?? 0),
     );
     final description = TextEditingController(
       text: '${existing?['description'] ?? existing?['details'] ?? ''}',
@@ -197,8 +198,8 @@ class _AdminBooksScreenState extends State<AdminBooksScreen> {
       builder: (context) => StatefulBuilder(
         builder: (context, setLocal) {
           if (supplierType == 'platform') {
-            platformShare.text = '100';
-            supplierShare.text = '0';
+            if (platformShare.text != '100') platformShare.text = '100';
+            if (supplierShare.text != '0') supplierShare.text = '0';
             printerId = '';
           }
           return AlertDialog(
@@ -280,25 +281,13 @@ class _AdminBooksScreenState extends State<AdminBooksScreen> {
                       ),
                     ],
                     const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: platformShare,
-                            readOnly: supplierType == 'platform',
-                            keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(labelText: 'حصة المنصة %'),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: TextField(
-                            controller: supplierShare,
-                            readOnly: supplierType == 'platform',
-                            keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(labelText: 'حصة المطبعة %'),
-                          ),
-                        ),
+                    RevenueSplitEditor(
+                      price: price,
+                      locked: supplierType == 'platform',
+                      lockedNote: 'كتاب من مخزون منصة آلين: المبلغ كله للمنصة.',
+                      parties: [
+                        SplitParty('المنصة', platformShare, Icons.storefront_rounded),
+                        SplitParty('المطبعة', supplierShare, Icons.print_rounded),
                       ],
                     ),
                     const SizedBox(height: 8),
@@ -423,16 +412,16 @@ class _AdminBooksScreenState extends State<AdminBooksScreen> {
                         final bookName = name.text.trim();
                         final bookPrice = num.tryParse(price.text.trim()) ?? -1;
                         final bookStock = num.tryParse(stock.text.trim()) ?? -1;
-                        final p = num.tryParse(platformShare.text.trim()) ?? -1;
-                        final s = num.tryParse(supplierShare.text.trim()) ?? -1;
+                        final split = normalizeSplit([
+                          num.tryParse(platformShare.text.trim()),
+                          num.tryParse(supplierShare.text.trim()),
+                        ]);
+                        final p = split?[0] ?? -1;
+                        final s = split?[1] ?? -1;
                         if (bookName.isEmpty ||
                             bookPrice < 0 ||
                             bookStock < 0 ||
-                            p < 0 ||
-                            s < 0 ||
-                            p > 100 ||
-                            s > 100 ||
-                            p + s != 100) {
+                            split == null) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
                               content: Text(
