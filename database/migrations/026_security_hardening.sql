@@ -234,24 +234,27 @@ begin
     return;
   end if;
 
-  v_new := regexp_replace(
-    v_def,
-    'v_fixed_remaining\s+numeric\s*:=\s*0\s*;',
-    'v_fixed_remaining numeric:=0; v_percent_used numeric:=0;'
-  );
-  if v_new = v_def then
-    raise exception 'coupon cap: declaration not found, nothing changed';
+  -- The live function may be written a little differently from the repo copy.
+  -- If the discount rule is not there, skip this part only (a notice is shown)
+  -- so the login and admin protections above still apply.
+  if v_def !~* 'v_discount\s*:=\s*least\(\s*v_discount\s*,\s*v_coupon\.max_discount\s*\)\s*;' then
+    raise notice 'coupon cap: discount rule not found in the live function; this part was skipped';
+    return;
   end if;
 
-  v_def := v_new;
-  v_new := regexp_replace(
-    v_def,
-    'v_discount\s*:=\s*least\(\s*v_discount\s*,\s*v_coupon\.max_discount\s*\)\s*;',
-    'v_discount:=least(v_discount,greatest(v_coupon.max_discount-v_percent_used,0)); v_percent_used:=v_percent_used+v_discount;'
-  );
+  -- add the running total right after DECLARE (first one only)
+  v_new := regexp_replace(v_def, '\mdeclare\M', 'declare' || chr(10) || '  v_percent_used numeric := 0;', 'i');
   if v_new = v_def then
-    raise exception 'coupon cap: discount rule not found, nothing changed';
+    raise notice 'coupon cap: DECLARE section not found; this part was skipped';
+    return;
   end if;
+
+  v_new := regexp_replace(
+    v_new,
+    'v_discount\s*:=\s*least\(\s*v_discount\s*,\s*v_coupon\.max_discount\s*\)\s*;',
+    'v_discount:=least(v_discount,greatest(v_coupon.max_discount-v_percent_used,0)); v_percent_used:=v_percent_used+v_discount;',
+    'i'
+  );
 
   execute v_new;
 end
