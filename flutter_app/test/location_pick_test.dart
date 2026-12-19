@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:alin_flutter/core/location_pick.dart';
 import 'package:flutter_test/flutter_test.dart';
 
