@@ -40,7 +40,7 @@ void main() {
     expect(t.text, '60');
     expect(find.textContaining('زايد 10%'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextField).at(4), '1000');
+    await tester.enterText(find.byType(TextField).at(5), '1000');
     await tester.pump();
     expect(l.text, '10');
     await tester.enterText(find.byType(TextField).at(0), '35');
