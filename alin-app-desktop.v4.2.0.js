@@ -425,18 +425,42 @@
     const la=$('#deliveryLatitude'),lo=$('#deliveryLongitude'),url=$('#deliveryLocationUrl'),acc=$('#deliveryLocationAccuracy');if(!la||!lo)return;
     la.value=Number(lat).toFixed(7);lo.value=Number(lng).toFixed(7);url.value=mapUrl(la.value,lo.value);if(acc)acc.value=Math.round(Number(accuracy||0));
     const status=$('#v162GpsStatus'),details=$('#v162GpsDetails'),open=$('#v162OpenMapBtn'),clear=$('#v162ClearGpsBtn');
-    if(status){status.textContent='تم تحديد الموقع';status.classList.add('is-set')}
+    const rough=!(Number(accuracy)>0&&Number(accuracy)<=150);
+    if(status){
+      status.textContent=rough?`موقعك تقريبي (±${Math.round(Number(accuracy)||0)} م) — اكتب أقرب نقطة دالة`:'تم تحديد الموقع';
+      status.classList.add('is-set');status.classList.toggle('is-rough',rough);
+    }
     if(details){details.hidden=false;details.innerHTML=`<span>خط العرض: <b>${esc(la.value)}</b></span><span>خط الطول: <b>${esc(lo.value)}</b></span>${accuracy?`<span>الدقة التقريبية: <b>${Math.round(accuracy)} متر</b></span>`:''}`}
     if(open)open.disabled=false;if(clear)clear.hidden=false;if(store)saveGpsState({lat:la.value,lng:lo.value,accuracy:Number(accuracy||0)});
   }
+  /* Keeps reading the location for up to 12 seconds and uses the most accurate
+     reading, instead of the first (often rough) one. */
   window.alinV162UseCurrentLocation=function(){
     const status=$('#v162GpsStatus');
     if(!navigator.geolocation){if(status)status.textContent='المتصفح لا يدعم GPS';return}
-    if(status){status.textContent='جاري تحديد الموقع...';status.classList.remove('is-set')}
-    navigator.geolocation.getCurrentPosition(p=>setGps(p.coords.latitude,p.coords.longitude,p.coords.accuracy),e=>{
-      if(status)status.textContent=e.code===1?'لم يتم السماح بالموقع':'تعذر تحديد الموقع';
+    if(status){status.textContent='جاري تحديد الموقع...';status.classList.remove('is-set','is-rough')}
+    let best=null,done=false,windowOver=false,watchId=null,denied=false;
+    const timers=[];
+    const finish=()=>{
+      if(done)return;done=true;
+      if(watchId!=null)try{navigator.geolocation.clearWatch(watchId)}catch(_){}
+      timers.forEach(clearTimeout);
+      if(best){setGps(best.latitude,best.longitude,best.accuracy);return}
+      if(status)status.textContent=denied?'لم يتم السماح بالموقع':'تعذر تحديد الموقع';
       if(typeof toast==='function')toast('تعذر تحديد GPS. اكتب أقرب نقطة دالة أو حاول مرة أخرى.');
-    },{enableHighAccuracy:true,timeout:15000,maximumAge:30000});
+    };
+    const take=p=>{
+      const c=p.coords;if(!c||!Number.isFinite(c.latitude)||!Number.isFinite(c.longitude))return;
+      const accuracy=Number(c.accuracy)>0?Number(c.accuracy):99999;
+      if(!best||accuracy<best.accuracy)best={latitude:c.latitude,longitude:c.longitude,accuracy};
+      if(status&&!done)status.textContent=`جاري تحسين الدقة... ±${Math.round(best.accuracy)} م`;
+      if(best.accuracy<=50||windowOver)finish();
+    };
+    try{
+      watchId=navigator.geolocation.watchPosition(take,e=>{if(e&&e.code===1){denied=true;finish()}},{enableHighAccuracy:true,timeout:25000,maximumAge:0});
+    }catch(_){finish();return}
+    timers.push(setTimeout(()=>{windowOver=true;if(best)finish()},12000));
+    timers.push(setTimeout(finish,25000));
   };
   window.alinV162OpenSelectedMap=function(){const u=$('#deliveryLocationUrl')?.value;if(u)window.open(u,'_blank','noopener')};
   window.alinV162ClearGps=function(){['deliveryLatitude','deliveryLongitude','deliveryLocationUrl','deliveryLocationAccuracy'].forEach(id=>{const e=document.getElementById(id);if(e)e.value=''});try{sessionStorage.removeItem(stateKey)}catch(_){};const st=$('#v162GpsStatus'),dt=$('#v162GpsDetails'),op=$('#v162OpenMapBtn'),cl=$('#v162ClearGpsBtn');if(st){st.textContent='غير محدد';st.classList.remove('is-set')}if(dt)dt.hidden=true;if(op)op.disabled=true;if(cl)cl.hidden=true};
@@ -1136,6 +1160,7 @@
       const accuracy=raw?.delivery_location_accuracy==null||raw.delivery_location_accuracy===''?null:Math.round(Number(raw.delivery_location_accuracy));
       if(!area)throw new Error('اختر منطقة التوصيل');
       if(!landmark&&!Number.isFinite(latitude))throw new Error('حدد الموقع أو اكتب أقرب نقطة دالة');
+      if(Number.isFinite(latitude)&&!(accuracy>0&&accuracy<=150)&&landmark.length<3)throw new Error('موقعك تقريبي وممكن المندوب ما يوصلك. اكتب أقرب نقطة دالة.');
       return {
         fulfillment_type:'home_delivery',delivery_area:area,delivery_landmark:landmark,
         delivery_latitude:Number.isFinite(latitude)?latitude:null,

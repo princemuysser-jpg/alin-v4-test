@@ -79,6 +79,9 @@ class _CourierOrderCardState extends State<CourierOrderCard> {
     final pickup = CourierOrderCard._text(order['pickup_source_label']);
     final note = CourierOrderCard._text(order['delivery_note']);
     final studentNote = CourierOrderCard._text(order['notes']);
+    final hasPin = CourierOrderCard._text(order['delivery_latitude']).isNotEmpty ||
+        CourierOrderCard._text(order['delivery_location_url']).isNotEmpty;
+    final pinAccuracy = CourierOrderCard._n(order['delivery_location_accuracy']);
     final done = CourierFlow.doneStatuses.contains(status);
     final number = CourierOrderCard._text(order['order_number']);
 
@@ -145,6 +148,15 @@ class _CourierOrderCardState extends State<CourierOrderCard> {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(color: BusinessBrand.ink),
                         ),
+                      if (hasPin && pinAccuracy > 0) ...[
+                        const SizedBox(height: 4),
+                        AdminUi.pill(
+                          pinAccuracy <= 150
+                              ? 'الموقع دقيق ±${pinAccuracy.round()} م'
+                              : 'الموقع تقريبي ±${pinAccuracy >= 1000 ? '${(pinAccuracy / 1000).toStringAsFixed(1)} كم' : '${pinAccuracy.round()} م'} — اعتمد على النقطة الدالة',
+                          pinAccuracy <= 150 ? AdminUi.tealText : AdminUi.redText,
+                        ),
+                      ],
                       if (pickup.isNotEmpty)
                         Text(
                           'تستلمه من: $pickup',

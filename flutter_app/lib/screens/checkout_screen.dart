@@ -1,9 +1,13 @@
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:url_launcher/url_launcher.dart';
+
 import '../core/app_scope.dart';
+import '../core/location_pick.dart';
 import '../core/alin_config.dart';
 import '../core/alin_theme.dart';
 import '../models/catalog.dart';
@@ -130,44 +134,33 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     }
   }
 
+  /// Asks every location source at once and keeps the most accurate answer.
+  /// Stops early once one is precise enough; otherwise waits up to
+  /// [_locationWindow] and returns the best answer received.
   Future<_DeliveryLocation?> _raceFreshLocation() async {
-    final completer = Completer<_DeliveryLocation?>();
-    var finished = 0;
-    const sourceCount = 4;
+    final sources = <Future<_DeliveryLocation?>>[
+      _guard(_tryGoogleFusedLocation),
+      _guard(_tryNativeQuickLocation),
+      _guard(() async {
+        final position = await _tryCurrentPosition(const LocationSettings(accuracy: LocationAccuracy.best));
+        return position == null ? null : _DeliveryLocation.fromPosition(position);
+      }),
+      _guard(_tryHiddenWebLocation),
+    ];
+    return pickBestLocation(sources, window: _locationWindow, hardLimit: const Duration(seconds: 25));
+  }
 
-    void settle(_DeliveryLocation? value) {
-      if (value != null && !completer.isCompleted) completer.complete(value);
-      finished++;
-      if (finished >= sourceCount && !completer.isCompleted) completer.complete(null);
+  Future<_DeliveryLocation?> _guard(Future<_DeliveryLocation?> Function() run) async {
+    try {
+      return await run();
+    } catch (_) {
+      return null;
     }
-
-    Future<void> runGoogleFused() async {
-      try { settle(await _tryGoogleFusedLocation()); } catch (_) { settle(null); }
-    }
-    Future<void> runNative() async {
-      try { settle(await _tryNativeQuickLocation()); } catch (_) { settle(null); }
-    }
-    Future<void> runFlutterLocation() async {
-      try {
-        final position = await _tryCurrentPosition(const LocationSettings(accuracy: LocationAccuracy.high));
-        settle(position == null ? null : _DeliveryLocation.fromPosition(position));
-      } catch (_) { settle(null); }
-    }
-    Future<void> runWebEngineLocation() async {
-      try { settle(await _tryHiddenWebLocation()); } catch (_) { settle(null); }
-    }
-
-    unawaited(runGoogleFused());
-    unawaited(runNative());
-    unawaited(runFlutterLocation());
-    unawaited(runWebEngineLocation());
-
-    return completer.future.timeout(const Duration(seconds: 25), onTimeout: () => null);
   }
 
   bool _usableCachedPosition(Position position) {
     final age = DateTime.now().difference(position.timestamp);
-    return age <= const Duration(seconds: 30) && position.accuracy <= 2000;
+    return age <= const Duration(seconds: 30) && position.accuracy > 0 && position.accuracy <= preciseLocationMeters;
   }
 
   Future<_DeliveryLocation?> _tryGoogleFusedLocation() async {
@@ -300,6 +293,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       final deliveryLandmark = landmark.text.trim();
       if (deliveryPosition == null && deliveryLandmark.length < 3) {
         return _setError('اكتب عنوان التوصيل أو أقرب نقطة دالة، أو استخدم تحديد الموقع الاختياري.');
+      }
+      if (deliveryPosition != null && deliveryPosition!.isRough && deliveryLandmark.length < 3) {
+        return _setError('موقعك تقريبي وممكن المندوب ما يوصلك. اكتب أقرب نقطة دالة حتى نكمل الطلب.');
       }
       fulfillment = {
         'fulfillment_type': 'home_delivery',
@@ -521,19 +517,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                           ),
                           if (deliveryPosition != null) ...[
                             const SizedBox(height: 8),
-                            Container(
-                              padding: const EdgeInsets.all(10),
-                              decoration: BoxDecoration(color: Colors.green.withValues(alpha: .08), borderRadius: BorderRadius.circular(12)),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text('✓ تم تحديد موقع التوصيل', style: TextStyle(color: Colors.green.shade800, fontWeight: FontWeight.w900)),
-                                  const SizedBox(height: 5),
-                                  SelectableText('Latitude: ${deliveryPosition!.latitude.toStringAsFixed(7)}'),
-                                  SelectableText('Longitude: ${deliveryPosition!.longitude.toStringAsFixed(7)}'),
-                                  if (deliveryPosition!.accuracy > 0)
-                                    Text('الدقة التقريبية: ${deliveryPosition!.accuracy.round()} متر', style: TextStyle(color: Colors.green.shade800, fontWeight: FontWeight.w700)),
-                                ],
+                            _LocationResult(
+                              location: deliveryPosition!,
+                              onOpenMap: () => launchUrl(
+                                Uri.parse(deliveryPosition!.mapUrl),
+                                mode: LaunchMode.externalApplication,
                               ),
                             ),
                           ],
@@ -545,9 +533,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                           TextField(
                             controller: landmark,
                             maxLength: 300,
-                            decoration: const InputDecoration(
+                            decoration: InputDecoration(
                               labelText: 'عنوان التوصيل / أقرب نقطة دالة',
-                              helperText: 'مطلوب إذا ما استخدمت تحديد الموقع.',
+                              helperText: deliveryPosition?.isRough == true
+                                  ? 'مطلوب لأن موقعك تقريبي.'
+                                  : 'مطلوب إذا ما استخدمت تحديد الموقع.',
                             ),
                           ),
                         ],
@@ -652,11 +642,19 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 }
 
-class _DeliveryLocation {
+const _locationWindow = Duration(seconds: 12);
+
+class _DeliveryLocation implements LocationFix {
+  @override
   final double latitude;
+  @override
   final double longitude;
+  @override
   final double accuracy;
   const _DeliveryLocation({required this.latitude, required this.longitude, required this.accuracy});
+
+  bool get isRough => isRoughLocation(accuracy);
+  String get mapUrl => 'https://www.google.com/maps?q=${latitude.toStringAsFixed(7)},${longitude.toStringAsFixed(7)}';
 
   factory _DeliveryLocation.fromPosition(Position position) => _DeliveryLocation(
         latitude: position.latitude,
@@ -701,4 +699,51 @@ class _Section extends StatelessWidget {
           ]),
         ),
       );
+}
+
+class _LocationResult extends StatelessWidget {
+  final _DeliveryLocation location;
+  final VoidCallback onOpenMap;
+  const _LocationResult({required this.location, required this.onOpenMap});
+
+  @override
+  Widget build(BuildContext context) {
+    final rough = location.isRough;
+    final color = rough ? Colors.orange.shade900 : Colors.green.shade800;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: (rough ? Colors.orange : Colors.green).withValues(alpha: .08),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(children: [
+            Icon(rough ? Icons.warning_amber_rounded : Icons.check_circle_rounded, color: color, size: 20),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                rough ? 'موقعك تقريبي (${locationAccuracyText(location.accuracy)})' : 'تم تحديد موقعك (${locationAccuracyText(location.accuracy)})',
+                style: TextStyle(color: color, fontWeight: FontWeight.w900),
+              ),
+            ),
+          ]),
+          if (rough) ...[
+            const SizedBox(height: 6),
+            Text(
+              'اطلع لمكان مفتوح وشغّل «الموقع الدقيق» واضغط «تحديث الموقع»، أو اكتب أقرب نقطة دالة بالأسفل.',
+              style: TextStyle(color: color, fontSize: 12.5, fontWeight: FontWeight.w700, height: 1.5),
+            ),
+          ],
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: onOpenMap,
+            icon: const Icon(Icons.map_outlined),
+            label: const Text('شوف موقعي على الخريطة'),
+          ),
+        ],
+      ),
+    );
+  }
 }

@@ -55,6 +55,7 @@
       const accuracy=raw?.delivery_location_accuracy==null||raw.delivery_location_accuracy===''?null:Math.round(Number(raw.delivery_location_accuracy));
       if(!area)throw new Error('اختر منطقة التوصيل');
       if(!landmark&&!Number.isFinite(latitude))throw new Error('حدد الموقع أو اكتب أقرب نقطة دالة');
+      if(Number.isFinite(latitude)&&!(accuracy>0&&accuracy<=150)&&landmark.length<3)throw new Error('موقعك تقريبي وممكن المندوب ما يوصلك. اكتب أقرب نقطة دالة.');
       return {
         fulfillment_type:'home_delivery',delivery_area:area,delivery_landmark:landmark,
         delivery_latitude:Number.isFinite(latitude)?latitude:null,

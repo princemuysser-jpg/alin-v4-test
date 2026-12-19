@@ -1344,6 +1344,7 @@ body.store-mobile .mobile-action-count{
 #checkoutBox .v162-gps-head>div{display:grid;gap:4px}#checkoutBox .v162-gps-head b{color:#102c50;font-size:13px}#checkoutBox .v162-gps-head small{color:#667085;font-size:10px;line-height:1.6}
 #checkoutBox .v162-gps-status{padding:6px 10px;border-radius:999px;background:#eef2f7;color:#667085;font-size:10px;font-weight:900;white-space:nowrap}
 #checkoutBox .v162-gps-status.is-set{background:#e7f7ee;color:#157347}
+#checkoutBox .v162-gps-status.is-set.is-rough{background:#fff4e0;color:#9a5b00}
 #checkoutBox .v162-gps-actions{display:flex;flex-wrap:wrap;gap:8px}
 #checkoutBox .v162-gps-actions button,#checkoutBox .v162-map-link{min-height:40px;border-radius:12px;padding:9px 13px;font-size:11px;font-weight:900;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 #checkoutBox .v162-gps-primary{background:linear-gradient(135deg,#153d70,#092448);color:#fff;box-shadow:0 9px 20px rgba(9,36,72,.17)}
