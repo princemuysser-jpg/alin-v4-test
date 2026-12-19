@@ -127,18 +127,18 @@ Deno.serve(async (req: Request) => {
           icon: './assets/icons/alin-icon-192-v2.png', badge: './assets/icons/alin-icon-192-v2.png',
           url: itemId ? `./index.html?item=${encodeURIComponent(itemId)}` : './index.html',
         });
-        const stale: string[] = [];
+        const staleWeb: string[] = [];
         await eachLimited(subs || [], 20, async (s: any) => {
           try {
             await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 86400 });
             webSent++;
           } catch (e: any) {
             webFailed++;
-            if ([404, 410].includes(Number(e?.statusCode || 0))) stale.push(s.id);
+            if ([404, 410].includes(Number(e?.statusCode || 0))) staleWeb.push(s.id);
           }
         });
-        if (stale.length) {
-          await admin.from('push_subscriptions').update({ status: 'inactive', updated_at: new Date().toISOString() }).in('id', stale);
+        if (staleWeb.length) {
+          await admin.from('push_subscriptions').update({ status: 'inactive', updated_at: new Date().toISOString() }).in('id', staleWeb);
         }
       }
     }
