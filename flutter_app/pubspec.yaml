@@ -1,7 +1,7 @@
 name: alin_flutter
 description: تطبيق الطالب الرسمي لمنصة آلين - Flutter
 publish_to: 'none'
-version: 5.7.0+43
+version: 5.7.0+44
 
 environment:
   sdk: '>=3.10.0 <4.0.0'
