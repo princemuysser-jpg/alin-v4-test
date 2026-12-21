@@ -44,6 +44,7 @@ class AdminHomeView extends StatelessWidget {
   final VoidCallback onOpenFinance;
   final String Function(String status) statusLabel;
   final DateTime now;
+  final Widget? appUsers;
 
   const AdminHomeView({
     super.key,
@@ -59,6 +60,7 @@ class AdminHomeView extends StatelessWidget {
     required this.onOpenFinance,
     required this.statusLabel,
     required this.now,
+    this.appUsers,
   });
 
   static const _tealText = Color(0xFF0B625E);
@@ -107,6 +109,7 @@ class AdminHomeView extends StatelessWidget {
             ),
           ),
           SizedBox(height: gap),
+          if (appUsers != null) ...[appUsers!, SizedBox(height: gap)],
           if (wide)
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,

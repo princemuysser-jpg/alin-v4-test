@@ -13,6 +13,7 @@ class AdminReportsView extends StatefulWidget {
   final String Function(String id) nameOf;
   final DateTime now;
   final String initialPeriod;
+  final Widget? appUsers;
 
   const AdminReportsView({
     super.key,
@@ -20,6 +21,7 @@ class AdminReportsView extends StatefulWidget {
     required this.nameOf,
     required this.now,
     this.initialPeriod = 'month',
+    this.appUsers,
   });
 
   @override
@@ -92,6 +94,7 @@ class _AdminReportsViewState extends State<AdminReportsView> {
               _split(report),
             ],
             SizedBox(height: gap),
+            if (widget.appUsers != null) ...[widget.appUsers!, SizedBox(height: gap)],
             if (wide)
               for (var i = 0; i < panels.length; i += 2) ...[
                 Row(

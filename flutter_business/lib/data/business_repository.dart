@@ -159,6 +159,12 @@ class BusinessRepository {
     return (raw as List).cast<Map<String, dynamic>>();
   }
 
+  /// Phones with the store app (notifications on): totals and per day.
+  Future<Map<String, dynamic>> adminAppStats({int days = 30}) async {
+    final raw = await client.rpc('alin_admin_app_stats', params: {'p_days': days});
+    return raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+  }
+
   Future<List<Map<String, dynamic>>> adminOrders() async {
     final raw = await client
         .from('orders')

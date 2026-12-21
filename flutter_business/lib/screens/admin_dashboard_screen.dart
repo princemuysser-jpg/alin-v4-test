@@ -19,6 +19,7 @@ import '../core/business_finance_parties.dart';
 import '../widgets/admin_accounts_view.dart';
 import '../widgets/admin_finance_view.dart';
 import '../widgets/admin_home_view.dart';
+import '../widgets/app_users_stats.dart';
 import '../widgets/admin_order_panel.dart';
 import '../widgets/admin_orders_view.dart';
 import '../widgets/admin_store_view.dart';
@@ -632,6 +633,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       onOpenOrder: _openOrderPage,
       onOpenFinance: () => setState(() => index = 3),
       statusLabel: _status,
+      appUsers: widget.account.role == 'admin'
+          ? AppUsersCard(repository: widget.repository, refresh: _dataStamp)
+          : null,
     );
   }
 

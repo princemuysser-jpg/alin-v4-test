@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/business_repository.dart';
 import '../widgets/admin_reports_view.dart';
+import '../widgets/app_users_stats.dart';
 import '../widgets/business_brand.dart';
 
 class AdminReportsScreen extends StatefulWidget {
@@ -95,6 +96,7 @@ class _AdminReportsScreenState extends State<AdminReportsScreen> {
               orders: orders,
               nameOf: nameOf,
               now: DateTime.now(),
+              appUsers: AppUsersChart(repository: widget.repository),
             ),
           ),
   );
