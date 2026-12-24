@@ -21,6 +21,7 @@ import '../widgets/admin_finance_view.dart';
 import '../widgets/admin_home_view.dart';
 import '../widgets/app_users_stats.dart';
 import '../widgets/admin_order_panel.dart';
+import '../widgets/alin_slip_print.dart';
 import '../widgets/admin_orders_view.dart';
 import '../widgets/admin_store_view.dart';
 import '../widgets/courier_picker_dialog.dart';
@@ -714,6 +715,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         'tel:${'${order['student_phone'] ?? ''}'.replaceAll(RegExp('[^0-9+]'), '')}',
       ),
       onMap: () => _openExternal('${order['delivery_location_url'] ?? ''}'),
+      onPrint: () => printAlinOrderSlipFor(
+        context,
+        order,
+        courierName: courier.isEmpty ? '' : _courierName(courier),
+      ),
     );
   }
 
@@ -781,13 +787,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   /// Runs one order action at a time, then refreshes without a blank screen.
   Future<void> _orderAction(
     Future<void> Function() action,
-    String success,
-  ) async {
+    String success, {
+    String? actionLabel,
+    VoidCallback? onAction,
+  }) async {
     if (orderBusy) return;
     _touchOrders(() => orderBusy = true);
     try {
       await action();
-      _snack(success);
+      _snack(success, actionLabel: actionLabel, onAction: onAction);
     } catch (e) {
       _snack(businessErrorText(e));
     }
@@ -1570,6 +1578,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               courierId: chosen,
             ),
       rejected ? 'تحوّل الطلب للمندوب الجديد' : 'تم تعيين المندوب',
+      // The courier takes the order with its slip, so offer it right away.
+      actionLabel: 'اطبع الوصل',
+      onAction: () {
+        if (!mounted) return;
+        printAlinOrderSlipFor(context, order, courierName: _courierName(chosen));
+      },
     );
   }
 
@@ -1875,9 +1889,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     return result;
   }
 
-  void _snack(String text) {
+  void _snack(String text, {String? actionLabel, VoidCallback? onAction}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(text),
+        duration: Duration(seconds: onAction == null ? 4 : 8),
+        action: actionLabel == null || onAction == null
+            ? null
+            : SnackBarAction(label: actionLabel, onPressed: onAction),
+      ),
+    );
   }
 
   static String _status(String s) => switch (s) {

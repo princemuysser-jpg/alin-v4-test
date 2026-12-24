@@ -21,6 +21,7 @@ class CourierOrderCard extends StatefulWidget {
   final VoidCallback onWaze;
   final VoidCallback onNote;
   final VoidCallback onCopyLocation;
+  final VoidCallback? onReceipt;
 
   const CourierOrderCard({
     super.key,
@@ -36,6 +37,7 @@ class CourierOrderCard extends StatefulWidget {
     required this.onWaze,
     required this.onNote,
     required this.onCopyLocation,
+    this.onReceipt,
   });
 
   static num _n(dynamic v) => num.tryParse('${v ?? ''}') ?? 0;
@@ -334,6 +336,14 @@ class _CourierOrderCardState extends State<CourierOrderCard> {
                         onPressed: widget.onMap,
                         icon: const Icon(Icons.map_outlined, size: 18),
                         label: const Text('الخريطة', maxLines: 1),
+                      ),
+                    ),
+                  if (widget.onReceipt != null)
+                    Expanded(
+                      child: TextButton.icon(
+                        onPressed: widget.onReceipt,
+                        icon: const Icon(Icons.receipt_long_rounded, size: 18),
+                        label: const Text('الوصل', maxLines: 1),
                       ),
                     ),
                   if (step?.canReject == true)
