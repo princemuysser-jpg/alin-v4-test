@@ -262,6 +262,7 @@ Future<Uint8List> buildAlinOrderSlipPdf(
   final body = pw.Directionality(
     textDirection: pw.TextDirection.rtl,
     child: pw.Column(
+      mainAxisSize: pw.MainAxisSize.min,
       crossAxisAlignment: pw.CrossAxisAlignment.stretch,
       children: [
         // brand header
@@ -433,12 +434,21 @@ Future<Uint8List> buildAlinOrderSlipPdf(
     ),
   );
 
+  final format = roll
+      ? PdfPageFormat.roll80.copyWith(marginLeft: 4 * PdfPageFormat.mm, marginRight: 4 * PdfPageFormat.mm, marginTop: 4 * PdfPageFormat.mm, marginBottom: 6 * PdfPageFormat.mm)
+      : PdfPageFormat.a5.copyWith(marginLeft: 12 * PdfPageFormat.mm, marginRight: 12 * PdfPageFormat.mm, marginTop: 10 * PdfPageFormat.mm, marginBottom: 10 * PdfPageFormat.mm);
   doc.addPage(
     pw.Page(
-      pageFormat: roll
-          ? PdfPageFormat.roll80.copyWith(marginLeft: 4 * PdfPageFormat.mm, marginRight: 4 * PdfPageFormat.mm, marginTop: 4 * PdfPageFormat.mm, marginBottom: 6 * PdfPageFormat.mm)
-          : PdfPageFormat.a5.copyWith(marginLeft: 14 * PdfPageFormat.mm, marginRight: 14 * PdfPageFormat.mm, marginTop: 12 * PdfPageFormat.mm, marginBottom: 12 * PdfPageFormat.mm),
-      build: (_) => body,
+      pageFormat: format,
+      // The roll grows with the order; A5 has a fixed height, so a long
+      // order is scaled down to keep totals and the courier stub on the page.
+      build: (_) => roll
+          ? body
+          : pw.FittedBox(
+              fit: pw.BoxFit.scaleDown,
+              alignment: pw.Alignment.topCenter,
+              child: pw.SizedBox(width: format.availableWidth, child: body),
+            ),
     ),
   );
   return doc.save();
