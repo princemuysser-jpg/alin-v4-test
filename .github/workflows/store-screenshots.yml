@@ -1,0 +1,27 @@
+name: Store screenshots (preview)
+on:
+  push:
+    branches: [store-shots]
+    paths: ['tools/store_shots/**', '.github/workflows/store-screenshots.yml']
+permissions:
+  contents: read
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Install browser
+        run: |
+          pip install playwright pillow
+          python -m playwright install --with-deps chromium
+          sudo apt-get install -y fonts-noto-core >/dev/null
+      - name: Take screenshots
+        env:
+          FULL: ${{ hashFiles('tools/store_shots/FULL') != '' && '1' || '0' }}
+        run: python tools/store_shots/shoot.py tools/store_shots/steps.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: store-screenshots
+          path: out/*.png
