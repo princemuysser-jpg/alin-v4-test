@@ -101,5 +101,18 @@
       if(event.data?.type==='alin-business-push-received')playTone();
     });
   }
+  // Opening (or returning to) the dashboard clears the app-icon badge.
+  async function clearBadge(){
+    try{if(navigator.clearAppBadge)await navigator.clearAppBadge();}catch(_){}
+    try{
+      if(!('serviceWorker' in navigator))return;
+      const reg=await navigator.serviceWorker.getRegistration('./');
+      const worker=reg&&(reg.active||reg.waiting||reg.installing);
+      if(worker)worker.postMessage({type:'alin-business-badge-clear'});
+    }catch(_){}
+  }
+  if(document.visibilityState==='visible')void clearBadge();
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void clearBadge();});
+  window.addEventListener('focus',()=>void clearBadge());
   window.AlinBusinessPush=Object.freeze({enable,sync,disable,supported,status});
 })();
