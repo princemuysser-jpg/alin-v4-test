@@ -20,6 +20,7 @@ class AdminOrderPanel extends StatelessWidget {
   final VoidCallback onDetails;
   final VoidCallback onCall;
   final VoidCallback onMap;
+  final VoidCallback? onPrint;
 
   const AdminOrderPanel({
     super.key,
@@ -35,6 +36,7 @@ class AdminOrderPanel extends StatelessWidget {
     required this.onDetails,
     required this.onCall,
     required this.onMap,
+    this.onPrint,
   });
 
   static String _text(dynamic value) {
@@ -157,6 +159,16 @@ class AdminOrderPanel extends StatelessWidget {
           spacing: 8,
           runSpacing: 8,
           children: [
+            if (onPrint != null &&
+                !BusinessOrderList.allStatus(
+                  order,
+                  const {'cancelled', 'canceled', 'rejected'},
+                ))
+              FilledButton.tonalIcon(
+                onPressed: onPrint,
+                icon: const Icon(Icons.print_rounded, size: 18),
+                label: const Text('طباعة الوصل'),
+              ),
             OutlinedButton(
               onPressed: onDetails,
               child: const Text('السجل والتفاصيل'),

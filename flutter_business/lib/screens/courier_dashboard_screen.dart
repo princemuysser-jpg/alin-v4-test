@@ -10,6 +10,7 @@ import '../data/business_finance_repository.dart';
 import '../data/business_notification_repository.dart';
 import '../data/business_repository.dart';
 import '../models/business_account.dart';
+import '../widgets/alin_slip_print.dart';
 import '../widgets/business_brand.dart';
 import '../widgets/business_app_mark.dart';
 import '../widgets/courier_home_view.dart';
@@ -1054,6 +1055,11 @@ class _CourierDashboardScreenState extends State<CourierDashboardScreen> {
         onWaze: () => openMap(order, useWaze: true),
         onNote: () => sendNote(order),
         onCopyLocation: () => copyDeliveryCoordinates(order),
+        onReceipt: () => printAlinOrderSlipFor(
+          context,
+          order,
+          courierName: widget.account.name,
+        ),
       ),
     );
   }
