@@ -202,7 +202,7 @@ class _Palette {
 }
 
 /// The printable slip: brand header, order number, map code, student,
-/// items, totals, and a courier stub under a cut line.
+/// an items table and totals.
 Future<Uint8List> buildAlinOrderSlipPdf(
   AlinOrderSlip s, {
   AlinSlipPaper paper = AlinSlipPaper.roll80,
@@ -333,31 +333,59 @@ Future<Uint8List> buildAlinOrderSlipPdf(
           ),
         dashed(),
 
-        // items
-        pw.Row(children: [
-          pw.Expanded(child: pw.Text('المادة', style: st(7.5, color: _Palette.muted))),
-          pw.Text('العدد × السعر', style: st(7.5, color: _Palette.muted)),
-        ]),
-        for (final item in s.items)
-          pw.Padding(
-            padding: pw.EdgeInsets.symmetric(vertical: f(2)),
-            child: pw.Row(
-              crossAxisAlignment: pw.CrossAxisAlignment.start,
+        // items table
+        pw.Table(
+          border: pw.TableBorder.all(color: _Palette.line, width: 0.6),
+          columnWidths: {
+            0: const pw.FlexColumnWidth(3.2),
+            1: const pw.FlexColumnWidth(0.9),
+            2: const pw.FlexColumnWidth(1.7),
+            3: const pw.FlexColumnWidth(1.9),
+          },
+          children: [
+            pw.TableRow(
+              decoration: pw.BoxDecoration(color: _Palette.blue),
               children: [
-                pw.Expanded(
-                  child: pw.Column(
-                    crossAxisAlignment: pw.CrossAxisAlignment.start,
-                    children: [
-                      pw.Text(item.name, style: st(9, strong: true)),
-                      if (item.note.isNotEmpty) pw.Text(item.note, style: st(7.5, color: _Palette.muted)),
-                    ],
+                for (final h in const ['المادة', 'العدد', 'السعر', 'المجموع'])
+                  pw.Padding(
+                    padding: pw.EdgeInsets.symmetric(vertical: f(3), horizontal: f(2)),
+                    child: pw.Text(h, textAlign: pw.TextAlign.center, style: st(7.5, strong: true, color: PdfColors.white)),
                   ),
-                ),
-                pw.SizedBox(width: f(4)),
-                pw.Text('${item.qty} × ${money(item.unit)}', style: st(8.5)),
               ],
             ),
-          ),
+            for (var i = 0; i < s.items.length; i++)
+              pw.TableRow(
+                decoration: pw.BoxDecoration(color: i.isOdd ? _Palette.softBlue : PdfColors.white),
+                verticalAlignment: pw.TableCellVerticalAlignment.middle,
+                children: [
+                  pw.Padding(
+                    padding: pw.EdgeInsets.symmetric(vertical: f(2.5), horizontal: f(3)),
+                    child: pw.Column(
+                      crossAxisAlignment: pw.CrossAxisAlignment.start,
+                      children: [
+                        pw.Text(s.items[i].name, style: st(8, strong: true)),
+                        if (s.items[i].note.isNotEmpty) pw.Text(s.items[i].note, style: st(6.5, color: _Palette.muted)),
+                      ],
+                    ),
+                  ),
+                  pw.Padding(
+                    padding: pw.EdgeInsets.all(f(2)),
+                    child: pw.Text('${s.items[i].qty}', textAlign: pw.TextAlign.center, style: st(8)),
+                  ),
+                  pw.Padding(
+                    padding: pw.EdgeInsets.all(f(2)),
+                    child: pw.Text(BusinessFormat.grouped(s.items[i].unit), textAlign: pw.TextAlign.center, style: st(7.5)),
+                  ),
+                  pw.Padding(
+                    padding: pw.EdgeInsets.all(f(2)),
+                    child: pw.Text(BusinessFormat.grouped(s.items[i].lineTotal), textAlign: pw.TextAlign.center, style: st(7.5, strong: true)),
+                  ),
+                ],
+              ),
+          ],
+        ),
+        pw.SizedBox(height: f(2)),
+        pw.Text('الأسعار بالدينار العراقي', style: st(6.5, color: _Palette.muted)),
         dashed(),
 
         // totals
@@ -382,54 +410,6 @@ Future<Uint8List> buildAlinOrderSlipPdf(
         pw.Center(child: pw.Text('شكراً لاختيارك منصة آلين', style: st(9, strong: true, color: _Palette.blue))),
         pw.Center(child: pw.Text('alinplatform.com', style: st(7.5, color: _Palette.muted))),
 
-        // cut line + courier stub
-        pw.SizedBox(height: f(8)),
-        pw.Row(children: [
-          pw.Expanded(
-            child: pw.Container(
-              decoration: pw.BoxDecoration(
-                border: pw.Border(bottom: pw.BorderSide(color: _Palette.muted, width: 0.8, style: pw.BorderStyle.dashed)),
-              ),
-            ),
-          ),
-          pw.Padding(
-            padding: pw.EdgeInsets.symmetric(horizontal: f(4)),
-            child: pw.Text('قص هنا', style: st(7, color: _Palette.muted)),
-          ),
-          pw.Expanded(
-            child: pw.Container(
-              decoration: pw.BoxDecoration(
-                border: pw.Border(bottom: pw.BorderSide(color: _Palette.muted, width: 0.8, style: pw.BorderStyle.dashed)),
-              ),
-            ),
-          ),
-        ]),
-        pw.SizedBox(height: f(6)),
-        pw.Container(
-          padding: pw.EdgeInsets.all(f(6)),
-          decoration: pw.BoxDecoration(
-            border: pw.Border.all(color: _Palette.orange, width: 1),
-            borderRadius: pw.BorderRadius.circular(f(7)),
-          ),
-          child: pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-            children: [
-              pw.Row(children: [
-                pw.Expanded(child: pw.Text('نسخة المندوب', style: st(9, strong: true, color: _Palette.blue))),
-                pw.Text('#${s.orderNumber}', style: st(9, strong: true)),
-              ]),
-              field('الطالب', s.studentName),
-              field('الموبايل', s.studentPhone),
-              if (s.courierName.isNotEmpty) field('المندوب', s.courierName),
-              row(s.paid ? 'مدفوع — لا يستلم شي' : 'يستلم من الطالب', money(s.toCollect), strong: true),
-              pw.SizedBox(height: f(10)),
-              pw.Row(children: [
-                pw.Expanded(child: pw.Text('توقيع المستلم ..............', style: st(7.5, color: _Palette.muted))),
-                pw.Text('التاريخ ........', style: st(7.5, color: _Palette.muted)),
-              ]),
-            ],
-          ),
-        ),
       ],
     ),
   );
@@ -441,7 +421,7 @@ Future<Uint8List> buildAlinOrderSlipPdf(
     pw.Page(
       pageFormat: format,
       // The roll grows with the order; A5 has a fixed height, so a long
-      // order is scaled down to keep totals and the courier stub on the page.
+      // order is scaled down to keep the totals on the page.
       build: (_) => roll
           ? body
           : pw.FittedBox(
