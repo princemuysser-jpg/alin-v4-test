@@ -1,0 +1,27 @@
+name: Slip sample
+on:
+  push:
+    branches: [slip-sample]
+jobs:
+  sample:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: {flutter-version: '3.44.9', channel: stable, cache: true}
+      - name: Fonts
+        run: |
+          mkdir -p /tmp/fonts
+          for w in 400:Regular 700:Bold; do
+            url=$(curl -s "https://fonts.googleapis.com/css2?family=Cairo:wght@${w%%:*}" | grep -o 'https://[^)]*\.ttf' | head -1)
+            curl -sL "$url" -o /tmp/fonts/Cairo-${w##*:}.ttf
+          done
+          ls -la /tmp/fonts
+      - name: Build
+        working-directory: flutter_business
+        run: |
+          flutter pub get
+          flutter test test/slip_sample_export_test.dart
+      - name: Dump
+        run: |
+          for f in /tmp/slip-*.pdf; do echo "@@PDF $(basename $f)"; base64 -w0 $f; echo; echo "@@END"; done
