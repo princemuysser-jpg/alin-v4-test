@@ -1,8 +1,168 @@
 [
- {"device": "ios", "name": "01-home", "actions": []},
- {"device": "ios", "name": "02-scroll", "actions": [["wheel", 700]]},
- {"device": "ios", "name": "03-scroll2", "actions": [["wheel", 700]]},
- {"device": "ios", "name": "04-tracking", "actions": [["tap", 0.313, 0.943]]},
- {"device": "ios", "name": "05-account", "actions": [["tap", 0.126, 0.943]]},
- {"device": "ios", "name": "06-cart", "actions": [["tap", 0.5, 0.925]]}
+ {
+  "device": "ios",
+  "name": "01-home",
+  "actions": []
+ },
+ {
+  "device": "ios",
+  "name": "02-booklets",
+  "actions": [
+   [
+    "tapt",
+    0.69,
+    233
+   ],
+   [
+    "wait",
+    1500
+   ]
+  ]
+ },
+ {
+  "device": "ios",
+  "name": "03-details",
+  "actions": [
+   [
+    "goto"
+   ],
+   [
+    "tapt",
+    0.79,
+    448
+   ],
+   [
+    "wait",
+    1500
+   ]
+  ]
+ },
+ {
+  "device": "ios",
+  "name": "04-cart",
+  "actions": [
+   [
+    "goto"
+   ],
+   [
+    "tapt",
+    0.66,
+    604
+   ],
+   [
+    "wait",
+    800
+   ],
+   [
+    "tapb",
+    0.5,
+    66
+   ],
+   [
+    "wait",
+    1500
+   ]
+  ]
+ },
+ {
+  "device": "ios",
+  "name": "05-tracking",
+  "actions": [
+   [
+    "goto"
+   ],
+   [
+    "tapb",
+    0.313,
+    49
+   ],
+   [
+    "wait",
+    1200
+   ]
+  ]
+ },
+ {
+  "device": "play",
+  "name": "01-home",
+  "actions": []
+ },
+ {
+  "device": "play",
+  "name": "02-booklets",
+  "actions": [
+   [
+    "tapt",
+    0.69,
+    233
+   ],
+   [
+    "wait",
+    1500
+   ]
+  ]
+ },
+ {
+  "device": "play",
+  "name": "03-details",
+  "actions": [
+   [
+    "goto"
+   ],
+   [
+    "tapt",
+    0.79,
+    448
+   ],
+   [
+    "wait",
+    1500
+   ]
+  ]
+ },
+ {
+  "device": "play",
+  "name": "04-cart",
+  "actions": [
+   [
+    "goto"
+   ],
+   [
+    "tapt",
+    0.66,
+    604
+   ],
+   [
+    "wait",
+    800
+   ],
+   [
+    "tapb",
+    0.5,
+    66
+   ],
+   [
+    "wait",
+    1500
+   ]
+  ]
+ },
+ {
+  "device": "play",
+  "name": "05-tracking",
+  "actions": [
+   [
+    "goto"
+   ],
+   [
+    "tapb",
+    0.313,
+    49
+   ],
+   [
+    "wait",
+    1200
+   ]
+  ]
+ }
 ]

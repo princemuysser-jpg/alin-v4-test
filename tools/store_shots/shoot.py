@@ -53,6 +53,12 @@ async def run(plan, full):
                     if a[0] == 'tap':
                         await page.mouse.click(a[1] * d['width'], a[2] * d['height'])
                         await page.wait_for_timeout(1800)
+                    elif a[0] == 'tapt':  # x fraction, y in px from the top
+                        await page.mouse.click(a[1] * d['width'], a[2])
+                        await page.wait_for_timeout(1800)
+                    elif a[0] == 'tapb':  # x fraction, y in px from the bottom
+                        await page.mouse.click(a[1] * d['width'], d['height'] - a[2])
+                        await page.wait_for_timeout(1800)
                     elif a[0] == 'wheel':
                         await page.mouse.move(d['width'] / 2, d['height'] / 2)
                         await page.mouse.wheel(0, a[1])
@@ -60,7 +66,7 @@ async def run(plan, full):
                     elif a[0] == 'wait':
                         await page.wait_for_timeout(a[1])
                     elif a[0] == 'goto':
-                        await page.goto(a[1], wait_until='networkidle', timeout=90000)
+                        await page.goto(a[1] if len(a) > 1 else URL, wait_until='networkidle', timeout=90000)
                         await page.wait_for_timeout(9000)
                 path = f"out/{dev_name}-{step['name']}.png"
                 await page.screenshot(path=path)
