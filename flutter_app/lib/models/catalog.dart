@@ -140,7 +140,8 @@ class StoreItem {
       reviewKind: type,
       title: _str(map['name']).isNotEmpty ? _str(map['name']) : _str(map['title']),
       subtitle: category,
-      description: _str(map['description']).isNotEmpty ? _str(map['description']) : _str(map['details']),
+      // Show both the short description and the longer details the admin wrote.
+      description: {_str(map['description']).trim(), _str(map['details']).trim()}.where((e) => e.isNotEmpty).join('\n\n'),
       subject: subject,
       grade: _str(map['grade']),
       category: category,

@@ -62,7 +62,7 @@
         images:(Array.isArray(row.images)?row.images:[]).map(String).filter(Boolean),
         stock:row.stock==null?null:num(row.stock),image:(Array.isArray(row.images)&&row.images[0])||row.image_path||row.cover_path||variants[0]?.image||'',cover:(Array.isArray(row.images)&&row.images[0])||row.image_path||row.cover_path||variants[0]?.image||'',created:row.created_at||'',
         sold:num(row.sales_count)||counts[`${row.type||'product'}:${row.id}`]||counts[`product:${row.id}`]||0,badge:row.badge||'',prep:num(row.prep_minutes),
-        dealPrice:num(row.deal_price||row.sale_price),dealStart:row.deal_start,dealEnd:row.deal_end,description:row.description||'',status:row.status,deliveryTime:String(row.delivery_time||'').trim()
+        dealPrice:num(row.deal_price||row.sale_price),dealStart:row.deal_start,dealEnd:row.deal_end,description:[row.description,row.details].map(v=>String(v||'').trim()).filter((v,k,a)=>v&&a.indexOf(v)===k).join('\n\n'),status:row.status,deliveryTime:String(row.delivery_time||'').trim()
       };
     });
     return [...booklets,...products];

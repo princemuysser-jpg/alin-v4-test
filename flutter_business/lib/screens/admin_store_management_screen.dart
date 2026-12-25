@@ -605,14 +605,20 @@ class _AdminStoreManagementScreenState
                       controller: description,
                       minLines: 2,
                       maxLines: 4,
-                      decoration: const InputDecoration(labelText: 'الوصف'),
+                      decoration: const InputDecoration(
+                        labelText: 'الوصف',
+                        helperText: 'يطلع للطالب بصفحة المنتج',
+                      ),
                     ),
                     const SizedBox(height: 10),
                     TextField(
                       controller: details,
                       minLines: 2,
                       maxLines: 5,
-                      decoration: const InputDecoration(labelText: 'التفاصيل'),
+                      decoration: const InputDecoration(
+                        labelText: 'التفاصيل',
+                        helperText: 'تطلع تحت الوصف بصفحة المنتج',
+                      ),
                     ),
                     const SizedBox(height: 10),
                     DeliveryTimeField(controller: deliveryTime),
