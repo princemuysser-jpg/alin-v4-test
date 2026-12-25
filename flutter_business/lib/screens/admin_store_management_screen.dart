@@ -116,7 +116,27 @@ class _AdminStoreManagementScreenState
       allowMultiple: false,
     );
     if (result == null || result.files.isEmpty) return null;
-    final file = result.files.single;
+    return _uploadPicked(result.files.single, folder);
+  }
+
+  /// Picks up to [maxCount] images at once and uploads them in order.
+  Future<List<String>> _pickAndUploadMany(String folder, int maxCount) async {
+    if (maxCount <= 0) return const [];
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['png', 'jpg', 'jpeg', 'webp'],
+      withData: true,
+      allowMultiple: true,
+    );
+    if (result == null || result.files.isEmpty) return const [];
+    final paths = <String>[];
+    for (final file in result.files.take(maxCount)) {
+      paths.add(await _uploadPicked(file, folder));
+    }
+    return paths;
+  }
+
+  Future<String> _uploadPicked(PlatformFile file, String folder) async {
     final bytes = file.bytes;
     if (bytes == null || bytes.isEmpty) throw Exception('تعذر قراءة الصورة');
     if (bytes.length > 5 * 1024 * 1024) {
@@ -417,7 +437,17 @@ class _AdminStoreManagementScreenState
     String status = '${existing?['status'] ?? 'published'}';
     if (!['published', 'hidden', 'draft'].contains(status))
       status = 'published';
-    String imagePath = '${existing?['image_path'] ?? ''}';
+    const maxImages = 5;
+    final images = <String>[
+      ...((existing?['images'] is List) ? existing!['images'] as List : const [])
+          .map((e) => '$e'.trim())
+          .where((e) => e.isNotEmpty),
+    ];
+    final legacyImage = '${existing?['image_path'] ?? ''}'.trim();
+    if (legacyImage.isNotEmpty && !images.contains(legacyImage)) {
+      images.insert(0, legacyImage);
+    }
+    if (images.length > maxImages) images.removeRange(maxImages, images.length);
     bool uploading = false;
 
     final result = await showDialog<Map<String, dynamic>>(
@@ -607,22 +637,24 @@ class _AdminStoreManagementScreenState
                       children: [
                         Expanded(
                           child: Text(
-                            imagePath.isEmpty
-                                ? 'لا توجد صورة للمنتج'
-                                : 'تم تحديد صورة المنتج',
+                            images.isEmpty
+                                ? 'لا توجد صور للمنتج'
+                                : 'صور المنتج ${images.length} من $maxImages',
+                            style: const TextStyle(fontWeight: FontWeight.w800),
                           ),
                         ),
                         FilledButton.tonalIcon(
-                          onPressed: uploading
+                          onPressed: uploading || images.length >= maxImages
                               ? null
                               : () async {
                                   setLocal(() => uploading = true);
                                   try {
-                                    final path = await _pickAndUpload(
+                                    final paths = await _pickAndUploadMany(
                                       'products',
+                                      maxImages - images.length,
                                     );
-                                    if (path != null) {
-                                      setLocal(() => imagePath = path);
+                                    if (paths.isNotEmpty) {
+                                      setLocal(() => images.addAll(paths));
                                     }
                                   } catch (e) {
                                     if (mounted) {
@@ -642,11 +674,39 @@ class _AdminStoreManagementScreenState
                                     strokeWidth: 2,
                                   ),
                                 )
-                              : const Icon(Icons.image_rounded),
-                          label: Text(uploading ? 'جاري الرفع' : 'رفع صورة'),
+                              : const Icon(Icons.add_photo_alternate_rounded),
+                          label: Text(uploading ? 'جاري الرفع' : 'إضافة صور'),
                         ),
                       ],
                     ),
+                    if (images.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (var i = 0; i < images.length; i++)
+                            _ProductImageTile(
+                              key: ValueKey(images[i]),
+                              url: _publicImage(images[i]),
+                              isMain: i == 0,
+                              onMakeMain: i == 0
+                                  ? null
+                                  : () => setLocal(() {
+                                      final picked = images.removeAt(i);
+                                      images.insert(0, picked);
+                                    }),
+                              onRemove: () =>
+                                  setLocal(() => images.removeAt(i)),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'الصورة الأولى هي الرئيسية. اضغط على أي صورة حتى تصير الرئيسية.',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -688,10 +748,8 @@ class _AdminStoreManagementScreenState
                           'description': description.text.trim(),
                           'details': details.text.trim(),
                           ...deliveryTimeValue(deliveryTime.text, existing),
-                          'image_path': imagePath.isEmpty ? null : imagePath,
-                          'images': imagePath.isEmpty
-                              ? <String>[]
-                              : [imagePath],
+                          'image_path': images.isEmpty ? null : images.first,
+                          'images': List<String>.of(images),
                           'status': status,
                           'updated_at': DateTime.now()
                               .toUtc()
@@ -1622,4 +1680,95 @@ class _AdminStoreManagementScreenState
     'stationery' => 'قرطاسية',
     _ => '$value',
   };
+}
+
+
+class _ProductImageTile extends StatelessWidget {
+  final String url;
+  final bool isMain;
+  final VoidCallback? onMakeMain;
+  final VoidCallback onRemove;
+
+  const _ProductImageTile({
+    super.key,
+    required this.url,
+    required this.isMain,
+    required this.onMakeMain,
+    required this.onRemove,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return SizedBox(
+      width: 78,
+      height: 78,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: InkWell(
+              onTap: onMakeMain,
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: isMain ? scheme.primary : scheme.outlineVariant,
+                    width: isMain ? 2.5 : 1,
+                  ),
+                ),
+                child: Image.network(
+                  url,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) =>
+                      const Center(child: Icon(Icons.broken_image_outlined)),
+                ),
+              ),
+            ),
+          ),
+          if (isMain)
+            Positioned(
+              bottom: 0,
+              left: 0,
+              right: 0,
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                decoration: BoxDecoration(
+                  color: scheme.primary,
+                  borderRadius: const BorderRadius.vertical(
+                    bottom: Radius.circular(12),
+                  ),
+                ),
+                child: Text(
+                  'الرئيسية',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: scheme.onPrimary,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ),
+          Positioned(
+            top: 2,
+            left: 2,
+            child: Material(
+              color: Colors.black54,
+              shape: const CircleBorder(),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: onRemove,
+                child: const Padding(
+                  padding: EdgeInsets.all(3),
+                  child: Icon(Icons.close_rounded, size: 15, color: Colors.white),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
