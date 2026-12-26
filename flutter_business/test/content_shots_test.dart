@@ -136,8 +136,8 @@ void main() {
       httpClient: mock(), authOptions: const AuthClientOptions(autoRefreshToken: false)));
 
   Future<void> shoot(WidgetTester tester, String name, Widget page) async {
-    tester.view.physicalSize = const Size(390, 844) * 3;
-    tester.view.devicePixelRatio = 3;
+    tester.view.physicalSize = const Size(1366, 820) * 1.5;
+    tester.view.devicePixelRatio = 1.5;
     addTearDown(tester.view.reset);
     await tester.runAsync(() async {
       await tester.pumpWidget(app(page));

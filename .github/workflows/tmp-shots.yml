@@ -22,4 +22,4 @@ jobs:
           flutter test --update-goldens test/content_shots_test.dart 2>&1 | tail -60 || true
           ls -la test/shots
           sudo apt-get install -y -qq imagemagick >/dev/null 2>&1 || true
-          for f in test/shots/*.png; do n=$(basename "$f" .png); convert "$f" -resize 50% -quality 80 "/tmp/$n.jpg"; echo "@@IMG $n"; base64 -w 20000 "/tmp/$n.jpg"; echo "@@END"; done
+          for f in test/shots/*.png; do n=$(basename "$f" .png); convert "$f" -resize 60% -quality 80 "/tmp/$n.jpg"; echo "@@IMG $n"; base64 -w 20000 "/tmp/$n.jpg"; echo "@@END"; done
