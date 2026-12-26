@@ -47,7 +47,7 @@ class TeacherHomeView extends StatelessWidget {
         children: [
           ContentHero(
             section: ContentSection.teacherHome,
-            title: 'هلا أستاذ $name',
+            title: 'هلا أستاذ ${_firstName(name)}',
             tagline: 'ملازمك ومبيعاتك ومستحقاتك بمكان واحد',
             stats: [
               ContentStat('منشورة', BusinessFormat.grouped(s.published),
@@ -89,6 +89,15 @@ class TeacherHomeView extends StatelessWidget {
       );
     },
   );
+
+  static String _firstName(String full) {
+    var n = full.trim();
+    for (final p in const ['أستاذ', 'استاذ', 'الأستاذ', 'أ.', 'ا.', 'د.']) {
+      if (n.startsWith(p)) n = n.substring(p.length).trim();
+    }
+    final first = n.split(RegExp(r'\s+')).first;
+    return first.isEmpty ? full : first;
+  }
 
   Widget _shortcuts(bool wide) {
     final items = [

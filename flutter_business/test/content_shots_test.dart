@@ -17,6 +17,7 @@ import 'package:alin_business/models/business_account.dart';
 import 'package:alin_business/screens/admin_teacher_courses_screen.dart';
 import 'package:alin_business/screens/teacher_courses_screen.dart';
 import 'package:alin_business/screens/teacher_dashboard_screen.dart';
+import 'package:alin_business/screens/teacher_publishing_screen.dart';
 import 'package:alin_business/screens/admin_booklets_screen.dart';
 import 'package:alin_business/screens/admin_teacher_courses_screen.dart';
 import 'package:alin_business/screens/admin_books_screen.dart';
@@ -205,4 +206,13 @@ void main() {
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('shots/t_${tab.hashCode.abs()}_$tag.png'));
     });
   }
+
+  testWidgets('teacher publishing', (t) async {
+    t.view.physicalSize = desk ? const Size(1366, 860) * 1.5 : const Size(390, 900) * 3;
+    t.view.devicePixelRatio = desk ? 1.5 : 3;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(app(TeacherPublishingScreen(repository: repo, account: teacher)));
+    await settle(t);
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('shots/t_pub_$tag.png'));
+  });
 }

@@ -673,7 +673,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
         const SizedBox(height: 9),
         if (filtered.isEmpty)
           const _TeacherEmpty(text: 'لا توجد ملازم مطابقة للبحث'),
-        ...filtered.take(bookletLimit).map(_bookletCard),
+        _grid(filtered.take(bookletLimit).map(_bookletCard).toList()),
         if (filtered.length > bookletLimit)
           OutlinedButton.icon(
             onPressed: () => setState(() => bookletLimit += 36),
@@ -683,6 +683,18 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
       ],
     );
   }
+
+  /// Two columns of cards on wide screens, one on phones.
+  Widget _grid(List<Widget> cards) => LayoutBuilder(builder: (context, box) {
+    if (box.maxWidth < 860 || cards.length < 2) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: cards);
+    }
+    final w = (box.maxWidth - 12) / 2;
+    return Wrap(spacing: 12, children: [
+      for (final c in cards) SizedBox(width: w, child: c),
+    ]);
+  });
 
   Widget _tile(IconData icon) {
     final id = ident;
@@ -739,15 +751,13 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
                     .where((x) => '${x ?? ''}'.trim().isNotEmpty).join(' • '),
                   style: const TextStyle(fontSize: 12.5, color: BusinessBrand.muted),
                 ),
+                const SizedBox(height: 6),
+                ContentStatusPill(code, label: st),
               ],
             )),
             const SizedBox(width: 8),
-            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Text(money(b['price']), style: TextStyle(
-                fontWeight: FontWeight.w900, color: ident.deep)),
-              const SizedBox(height: 5),
-              ContentStatusPill(code, label: st),
-            ]),
+            Text(money(b['price']), style: TextStyle(
+              fontWeight: FontWeight.w900, color: ident.deep)),
           ]),
           if (code == 'rejected' && note.isNotEmpty && note != 'null') ...[
             const SizedBox(height: 8),
@@ -819,7 +829,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _subTitle('تفاصيل أرباح الطلبات المكتملة', Icons.trending_up_rounded),
-        ...completed.map((o) => Card(
+        _grid(completed.map((o) => Card(
           margin: const EdgeInsets.only(bottom: 9),
           child: Padding(
             padding: const EdgeInsets.all(14),
@@ -848,7 +858,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
               ],
             ),
           ),
-        )),
+        )).toList()),
       ],
     );
   }
@@ -890,7 +900,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
         const SizedBox(height: 9),
         if (filtered.isEmpty)
           const _TeacherEmpty(text: 'لا توجد مبيعات مطابقة'),
-        ...filtered.take(orderLimit).map(_orderCard),
+        _grid(filtered.take(orderLimit).map(_orderCard).toList()),
         if (filtered.length > orderLimit)
           OutlinedButton.icon(
             onPressed: () => setState(() => orderLimit += 36),
@@ -912,7 +922,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
         if (settlements.isEmpty)
           const _TeacherEmpty(text: 'لا توجد تسويات سابقة')
         else
-          ...settlements.map(
+          _grid(settlements.map(
             (s) => Card(
               margin: const EdgeInsets.only(bottom: 9),
               child: ListTile(
@@ -941,7 +951,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
                 ),
               ),
             ),
-          ),
+          ).toList()),
       ],
     );
   }
