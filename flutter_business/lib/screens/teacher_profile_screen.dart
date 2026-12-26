@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data/business_repository.dart';
 import '../models/business_account.dart';
 import '../widgets/business_brand.dart';
+import '../widgets/content_identity.dart';
 
 class TeacherProfileScreen extends StatefulWidget {
   final BusinessRepository repository;
@@ -247,7 +248,9 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return Theme(
+      data: ContentIdentity.of(ContentSection.teacherHome).theme(Theme.of(context)),
+      child: Scaffold(
       appBar: AppBar(
         title: const Text('ملفي الشخصي'),
         actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh_rounded))],
@@ -284,7 +287,7 @@ class _TeacherProfileScreenState extends State<TeacherProfileScreen> {
                     );
                   },
                 ),
-    );
+    ));
   }
 
   Widget _hero() => Container(

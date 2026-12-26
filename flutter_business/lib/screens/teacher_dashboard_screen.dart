@@ -9,6 +9,8 @@ import '../data/business_repository.dart';
 import '../models/business_account.dart';
 import '../widgets/business_app_mark.dart';
 import '../widgets/alin_receipt_template.dart';
+import '../widgets/content_identity.dart';
+import 'teacher_courses_screen.dart';
 import 'teacher_publishing_screen.dart';
 import 'teacher_profile_screen.dart';
 import 'business_notifications_screen.dart';
@@ -173,30 +175,17 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
     return 'مسودة/قيد المراجعة';
   }
 
-  static const _teacherTeal = Color(0xFF0EA99B);
-  static const _teacherPurple = Color(0xFF8661BE);
-  static const _teacherBlue = Color(0xFF4C83BD);
+  static const tabs = ['home', 'booklets', 'orders', 'finance', 'courses'];
 
-  String get sectionTitle => switch (tab) {
-    'booklets' => 'ملازمي',
-    'orders' => 'المبيعات والطلاب',
-    'finance' => 'الأرباح والتسويات',
-    _ => 'الرئيسية',
+  static ContentSection sectionOf(String tab) => switch (tab) {
+    'booklets' => ContentSection.teacherBooklets,
+    'orders' => ContentSection.teacherOrders,
+    'finance' => ContentSection.teacherFinance,
+    'courses' => ContentSection.courses,
+    _ => ContentSection.teacherHome,
   };
 
-  IconData get sectionIcon => switch (tab) {
-    'booklets' => Icons.auto_stories_rounded,
-    'orders' => Icons.receipt_long_rounded,
-    'finance' => Icons.account_balance_wallet_rounded,
-    _ => Icons.dashboard_customize_rounded,
-  };
-
-  Color get sectionColor => switch (tab) {
-    'booklets' => _teacherBlue,
-    'orders' => _teacherPurple,
-    'finance' => BusinessBrand.success,
-    _ => _teacherTeal,
-  };
+  ContentIdentity get ident => ContentIdentity.of(sectionOf(tab));
 
   void selectTab(String value) {
     if (tab == value) return;
@@ -269,10 +258,11 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
           child: Text('مساحة العمل', style: TextStyle(
             color: Color(0xFFA5BCCD), fontSize: 11, fontWeight: FontWeight.w800)),
         ),
-        _sideTab('home', Icons.dashboard_customize_rounded, 'الرئيسية'),
-        _sideTab('booklets', Icons.auto_stories_rounded, 'ملازمي'),
-        _sideTab('orders', Icons.receipt_long_rounded, 'المبيعات'),
-        _sideTab('finance', Icons.account_balance_wallet_rounded, 'الأرباح'),
+        _sideTab('home', 'الرئيسية'),
+        _sideTab('booklets', 'ملازمي'),
+        _sideTab('orders', 'المبيعات'),
+        _sideTab('finance', 'الأرباح'),
+        _sideTab('courses', 'دوراتي'),
         const SizedBox(height: 16),
         FilledButton.tonalIcon(
           onPressed: openPublishing,
@@ -295,8 +285,9 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
     )),
   );
 
-  Widget _sideTab(String value, IconData icon, String label) {
+  Widget _sideTab(String value, String label) {
     final selected = tab == value;
+    final id = ContentIdentity.of(sectionOf(value));
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: Material(
@@ -305,20 +296,35 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
         child: InkWell(
           onTap: () => selectTab(value),
           borderRadius: BorderRadius.circular(14),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 13),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: selected
-                ? Colors.white.withValues(alpha: .16) : Colors.transparent),
+                ? Colors.white.withValues(alpha: .22) : Colors.transparent),
             ),
             child: Row(children: [
-              Icon(icon, color: selected ? const Color(0xFF6AF0D9) : Colors.white70,
-                size: 21),
-              const SizedBox(width: 12),
-              Text(label, style: TextStyle(
+              Container(
+                width: 34, height: 34,
+                decoration: BoxDecoration(
+                  gradient: id.gradient,
+                  borderRadius: BorderRadius.circular(11),
+                  border: Border.all(color: Colors.white.withValues(
+                    alpha: selected ? .55 : .18)),
+                ),
+                child: Icon(id.icon, color: Colors.white, size: 19),
+              ),
+              const SizedBox(width: 11),
+              Expanded(child: Text(label, style: TextStyle(
                 color: Colors.white, fontWeight: selected
-                  ? FontWeight.w900 : FontWeight.w700)),
+                  ? FontWeight.w900 : FontWeight.w700))),
+              if (selected)
+                Container(
+                  width: 7, height: 7,
+                  decoration: const BoxDecoration(
+                    color: ContentIdentity.alinOrange, shape: BoxShape.circle),
+                ),
             ]),
           ),
         ),
@@ -337,60 +343,95 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
       ),
     );
 
-  Widget _mobileBar() => NavigationBar(
-    height: 70,
-    backgroundColor: Colors.white,
-    indicatorColor: BusinessBrand.softTeal,
-    selectedIndex: const ['home','booklets','orders','finance'].indexOf(tab),
-    onDestinationSelected: (index) => selectTab(
-      const ['home','booklets','orders','finance'][index]),
-    destinations: const [
-      NavigationDestination(icon: Icon(Icons.dashboard_outlined),
-        selectedIcon: Icon(Icons.dashboard_rounded), label: 'الرئيسية'),
-      NavigationDestination(icon: Icon(Icons.menu_book_outlined),
-        selectedIcon: Icon(Icons.menu_book_rounded), label: 'ملازمي'),
-      NavigationDestination(icon: Icon(Icons.receipt_long_outlined),
-        selectedIcon: Icon(Icons.receipt_long_rounded), label: 'المبيعات'),
-      NavigationDestination(icon: Icon(Icons.wallet_outlined),
-        selectedIcon: Icon(Icons.wallet_rounded), label: 'الأرباح'),
-    ],
-  );
-
-  Widget _sectionHeading() => Padding(
-    padding: const EdgeInsets.only(bottom: 17),
-    child: Row(children: [
-      Container(
-        width: 45, height: 45,
-        decoration: BoxDecoration(
-          color: BusinessBrand.pastel(sectionColor, strength: .16),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Icon(sectionIcon, color: sectionColor),
+  Widget _mobileBar() {
+    final id = ident;
+    const items = [
+      (Icons.dashboard_outlined, Icons.dashboard_rounded, 'الرئيسية'),
+      (Icons.menu_book_outlined, Icons.menu_book_rounded, 'ملازمي'),
+      (Icons.receipt_long_outlined, Icons.receipt_long_rounded, 'المبيعات'),
+      (Icons.wallet_outlined, Icons.wallet_rounded, 'الأرباح'),
+      (Icons.video_library_outlined, Icons.video_library_rounded, 'دوراتي'),
+    ];
+    return NavigationBarTheme(
+      data: NavigationBarThemeData(
+        labelTextStyle: WidgetStateProperty.resolveWith((s) => TextStyle(
+          fontSize: 11.5,
+          fontWeight: s.contains(WidgetState.selected)
+            ? FontWeight.w900 : FontWeight.w600,
+          color: s.contains(WidgetState.selected)
+            ? id.deep : BusinessBrand.muted,
+        )),
+        iconTheme: WidgetStateProperty.resolveWith((s) => IconThemeData(
+          color: s.contains(WidgetState.selected)
+            ? id.accent : BusinessBrand.muted,
+        )),
       ),
-      const SizedBox(width: 11),
-      Expanded(child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(sectionTitle, style: const TextStyle(
-            fontSize: 22, fontWeight: FontWeight.w900,
-            color: BusinessBrand.ink)),
-          Text(switch(tab) {
-            'booklets' => 'الملفات وحالات النشر والمتابعة',
-            'orders' => 'طلبات الطلاب المرتبطة بملازمك',
-            'finance' => 'أرباحك وتسوياتك ووصولاتك',
-            _ => 'ملخص نشاطك التعليمي في مكان واحد',
-          }, style: const TextStyle(
-            fontSize: 12, color: BusinessBrand.muted)),
+      child: NavigationBar(
+        height: 68,
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        shadowColor: Colors.black26,
+        elevation: 6,
+        indicatorColor: id.soft,
+        animationDuration: const Duration(milliseconds: 350),
+        selectedIndex: tabs.indexOf(tab),
+        onDestinationSelected: (index) => selectTab(tabs[index]),
+        destinations: [
+          for (final (icon, selected, label) in items)
+            NavigationDestination(icon: Icon(icon),
+              selectedIcon: Icon(selected), label: label),
         ],
-      )),
-      IconButton(
-        tooltip: 'تحديث البيانات',
-        onPressed: load,
-        icon: const Icon(Icons.refresh_rounded, color: BusinessBrand.navy),
       ),
-    ]),
-  );
+    );
+  }
 
+  Widget _hero(num earned, num paid, num balance) {
+    String n(num v) => loading ? '…' : BusinessFormat.grouped(v);
+    String m(num v) => loading ? '…' : money(v);
+    return switch (tab) {
+      'booklets' => ContentHero(
+        section: ContentSection.teacherBooklets,
+        stats: [
+          ContentStat('كل الملازم', n(booklets.length),
+            onTap: () => setState(() => bookletFilter = 'all')),
+          ContentStat('منشورة', n(booklets.where(
+            (b) => bookletStatus(b) == 'منشورة').length),
+            onTap: () => setState(() => bookletFilter = 'منشورة')),
+          ContentStat('مرفوضة', n(booklets.where(
+            (b) => bookletStatus(b) == 'مرفوضة').length),
+            onTap: () => setState(() => bookletFilter = 'مرفوضة')),
+        ],
+        actionLabel: 'رفع ملزمة',
+        actionIcon: Icons.upload_file_rounded,
+        onAction: openPublishing,
+        onRefresh: load,
+      ),
+      'orders' => ContentHero(
+        section: ContentSection.teacherOrders,
+        stats: [
+          ContentStat('كل الطلبات', n(orders.length),
+            onTap: () => setState(() => orderFilter = 'all')),
+          ContentStat('مكتملة', n(orders.where(isDone).length),
+            onTap: () => setState(() => orderFilter = 'completed')),
+          ContentStat('قيد التنفيذ', n(orders.where(
+            (o) => !isDone(o) && !isCancelled(o)).length),
+            onTap: () => setState(() => orderFilter = 'active')),
+        ],
+        onRefresh: load,
+      ),
+      _ => ContentHero(
+        section: ContentSection.teacherFinance,
+        stats: [
+          ContentStat('إجمالي الأرباح', m(earned)),
+          ContentStat('المدفوع', m(paid)),
+          ContentStat('الرصيد الحالي', m(balance)),
+        ],
+        onRefresh: load,
+      ),
+    };
+  }
+
+  @override
   Widget build(BuildContext context) {
     final completedOrders = orders.where(isDone).toList();
     final earned = completedOrders.fold<num>(
@@ -444,59 +485,123 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
               ],
             ),
           ],
+          // Thin strip in the current section's colours.
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(3),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 300),
+              height: 3,
+              decoration: BoxDecoration(gradient: ident.gradient),
+            ),
+          ),
         ),
         bottomNavigationBar: desktop ? null : _mobileBar(),
         body: Row(children: [
           if (desktop) _sidebar(),
-          Expanded(child: RefreshIndicator(
-            onRefresh: load,
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: EdgeInsets.fromLTRB(sidePadding, desktop ? 28 : 19,
-                sidePadding, 28),
-              children: [
-                if (tab != 'home') _sectionHeading(),
-                if (loading)
-                  const Padding(padding: EdgeInsets.all(40),
-                    child: Center(child: CircularProgressIndicator()))
-                else if (error != null)
-                  Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: BusinessBrand.pastelCard(BusinessBrand.danger,
-                      strength: .07),
-                    child: Column(children: [
-                      Text(error!, textAlign: TextAlign.center),
-                      const SizedBox(height: 10),
-                      FilledButton.icon(onPressed: load,
-                        icon: const Icon(Icons.refresh_rounded),
-                        label: const Text('إعادة المحاولة')),
-                    ]),
-                  )
-                else if (tab == 'home')
-                  TeacherHomeView(
-                    name: widget.account.name,
-                    summary: TeacherSummary.build(
-                      booklets: booklets,
-                      orders: orders,
-                      settlements: settlements,
-                      now: DateTime.now(),
-                    ),
-                    officialBalance: officialBalance,
-                    onUpload: openPublishing,
-                    onOpenBooklets: () => selectTab('booklets'),
-                    onOpenOrders: () => selectTab('orders'),
-                    onOpenFinance: () => selectTab('finance'),
-                  )
-                else if (tab == 'booklets') _booklets()
-                else if (tab == 'orders') _orders()
-                else if (tab == 'finance')
-                  _finance(earned, paid, balance < 0 ? 0 : balance),
-              ],
+          Expanded(child: Theme(
+            data: ident.theme(Theme.of(context)),
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 260),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              layoutBuilder: (current, previous) => Stack(
+                alignment: Alignment.topCenter,
+                children: [...previous, if (current != null) current],
+              ),
+              transitionBuilder: (child, animation) => FadeTransition(
+                opacity: animation,
+                child: SlideTransition(
+                  position: Tween<Offset>(
+                    begin: const Offset(0, .025), end: Offset.zero,
+                  ).animate(animation),
+                  child: child,
+                ),
+              ),
+              child: KeyedSubtree(
+                key: ValueKey('teacher-tab-$tab'),
+                child: RefreshIndicator(
+                  onRefresh: load,
+                  child: ListView(
+                    // Each tab keeps its own scroll position.
+                    key: PageStorageKey('teacher-scroll-$tab'),
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: EdgeInsets.fromLTRB(sidePadding, desktop ? 28 : 16,
+                      sidePadding, 28),
+                    children: [
+                      Center(child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 1180),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: _tabBody(earned, paid,
+                            balance < 0 ? 0 : balance),
+                        ),
+                      )),
+                    ],
+                  ),
+                ),
+              ),
             ),
           )),
         ]),
       );
     });
+  }
+
+  List<Widget> _tabBody(num earned, num paid, num balance) {
+    if (tab == 'courses') {
+      return [TeacherCoursesScreen(
+        repository: widget.repository,
+        account: widget.account,
+        embedded: true,
+      )];
+    }
+    final status = <Widget>[
+      if (loading)
+        const Padding(padding: EdgeInsets.all(40),
+          child: Center(child: CircularProgressIndicator()))
+      else if (error != null)
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BusinessBrand.pastelCard(BusinessBrand.danger,
+            strength: .07),
+          child: Column(children: [
+            Text(error!, textAlign: TextAlign.center),
+            const SizedBox(height: 10),
+            FilledButton.icon(onPressed: load,
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('إعادة المحاولة')),
+          ]),
+        ),
+    ];
+    if (tab == 'home') {
+      if (status.isNotEmpty) return status;
+      return [
+        TeacherHomeView(
+          name: widget.account.name,
+          summary: TeacherSummary.build(
+            booklets: booklets,
+            orders: orders,
+            settlements: settlements,
+            now: DateTime.now(),
+          ),
+          officialBalance: officialBalance,
+          onUpload: openPublishing,
+          onOpenBooklets: () => selectTab('booklets'),
+          onOpenOrders: () => selectTab('orders'),
+          onOpenFinance: () => selectTab('finance'),
+          onOpenCourses: () => selectTab('courses'),
+          onRefresh: load,
+        ),
+      ];
+    }
+    return [
+      _hero(earned, paid, balance),
+      const SizedBox(height: 14),
+      if (status.isNotEmpty) ...status
+      else if (tab == 'booklets') _booklets()
+      else if (tab == 'orders') _orders()
+      else _finance(earned, paid, balance),
+    ];
   }
 
   Widget _filterChip(String label, String value, String selected,
@@ -524,7 +629,11 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
             icon: const Icon(Icons.close_rounded),
           ),
           filled: true,
-          fillColor: BusinessBrand.softBlue,
+          fillColor: ident.soft.withValues(alpha: .7),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: BorderSide.none,
+          ),
         ),
       );
 
@@ -564,49 +673,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
         const SizedBox(height: 9),
         if (filtered.isEmpty)
           const _TeacherEmpty(text: 'لا توجد ملازم مطابقة للبحث'),
-        ...filtered.take(bookletLimit)
-          .map(
-            (b) => Card(
-              color: BusinessBrand.pastel(
-                bookletStatus(b) == 'منشورة' ? BusinessBrand.success : BusinessBrand.warning,
-                strength: .075),
-              margin: const EdgeInsets.only(bottom: 10),
-              child: ListTile(
-                leading: const CircleAvatar(
-                  child: Icon(Icons.menu_book_rounded),
-                ),
-                title: Text(
-                  '${b['title'] ?? 'ملزمة'}',
-                  style: const TextStyle(fontWeight: FontWeight.w900),
-                ),
-                subtitle: Text(
-                  [
-                    b['subject'],
-                    b['grade'],
-                    b['year'],
-                  ].where((x) => '${x ?? ''}'.trim().isNotEmpty).join(' — '),
-                ),
-                trailing: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      money(b['price']),
-                      style: const TextStyle(fontWeight: FontWeight.w800),
-                    ),
-                    Text(
-                      bookletStatus(b),
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: Color(0xFF143B68),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          )
-          .toList(),
+        _grid(filtered.take(bookletLimit).map(_bookletCard).toList()),
         if (filtered.length > bookletLimit)
           OutlinedButton.icon(
             onPressed: () => setState(() => bookletLimit += 36),
@@ -614,6 +681,137 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
             label: const Text('عرض المزيد من الملازم'),
           ),
       ],
+    );
+  }
+
+  /// Two columns of cards on wide screens, one on phones.
+  Widget _grid(List<Widget> cards) => LayoutBuilder(builder: (context, box) {
+    if (box.maxWidth < 860 || cards.length < 2) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: cards);
+    }
+    final w = (box.maxWidth - 12) / 2;
+    return Wrap(spacing: 12, children: [
+      for (final c in cards) SizedBox(width: w, child: c),
+    ]);
+  });
+
+  Widget _tile(IconData icon) {
+    final id = ident;
+    return Container(
+      width: 44, height: 44,
+      decoration: BoxDecoration(
+        color: id.soft,
+        borderRadius: BorderRadius.circular(13),
+      ),
+      child: Icon(icon, color: id.accent),
+    );
+  }
+
+  Widget _subTitle(String text, IconData icon) => Padding(
+    padding: const EdgeInsets.only(top: 6, bottom: 9),
+    child: Row(children: [
+      Icon(icon, size: 20, color: ident.accent),
+      const SizedBox(width: 7),
+      Expanded(child: Text(text, style: TextStyle(
+        fontSize: 16.5, fontWeight: FontWeight.w900, color: ident.deep))),
+    ]),
+  );
+
+  Widget _bookletCard(Map<String, dynamic> b) {
+    final st = bookletStatus(b);
+    final code = switch (st) {
+      'منشورة' => 'published',
+      'مرفوضة' => 'rejected',
+      'قيد المراجعة' || 'بانتظار النشر' => 'pending',
+      _ => 'draft',
+    };
+    final note = '${b['admin_note'] ?? ''}'.trim();
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: ident.accent.withValues(alpha: .14)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(13),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            _tile(Icons.menu_book_rounded),
+            const SizedBox(width: 11),
+            Expanded(child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('${b['title'] ?? 'ملزمة'}', maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+                const SizedBox(height: 2),
+                Text(
+                  [b['subject'], b['grade'], b['year']]
+                    .where((x) => '${x ?? ''}'.trim().isNotEmpty).join(' • '),
+                  style: const TextStyle(fontSize: 12.5, color: BusinessBrand.muted),
+                ),
+                const SizedBox(height: 6),
+                ContentStatusPill(code, label: st),
+              ],
+            )),
+            const SizedBox(width: 8),
+            Text(money(b['price']), style: TextStyle(
+              fontWeight: FontWeight.w900, color: ident.deep)),
+          ]),
+          if (code == 'rejected' && note.isNotEmpty && note != 'null') ...[
+            const SizedBox(height: 8),
+            Text('ملاحظة الإدارة: $note', style: const TextStyle(
+              color: Color(0xFFC43D45), fontSize: 12.5,
+              fontWeight: FontWeight.w700)),
+          ],
+        ]),
+      ),
+    );
+  }
+
+  Widget _orderCard(Map<String, dynamic> o) {
+    final (code, label, icon) = isCancelled(o)
+      ? ('rejected', 'ملغى', Icons.cancel_outlined)
+      : isDone(o)
+      ? ('published', 'مكتمل', Icons.check_circle_outline_rounded)
+      : ('pending', 'قيد التنفيذ', Icons.schedule_rounded);
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: ident.accent.withValues(alpha: .14)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(13),
+        child: Row(children: [
+          _tile(icon),
+          const SizedBox(width: 11),
+          Expanded(child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('${o['title'] ?? 'ملزمة'}', maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+              const SizedBox(height: 2),
+              Text('الطالب: ${_studentName(o)}',
+                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+              Text('${o['order_number'] ?? o['id']} • ${o['qty'] ?? 1} نسخة • ${_date(o['created_at'])}',
+                style: const TextStyle(fontSize: 12, color: BusinessBrand.muted)),
+            ],
+          )),
+          const SizedBox(width: 8),
+          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            ContentStatusPill(code, label: label),
+            const SizedBox(height: 6),
+            Text(money(o['total']), style: const TextStyle(
+              fontWeight: FontWeight.w900)),
+            Text('ربحك ${money(o['teacher_profit'])}', style: const TextStyle(
+              fontSize: 11.5, color: Color(0xFF0E8A5F),
+              fontWeight: FontWeight.w800)),
+          ]),
+        ]),
+      ),
     );
   }
 
@@ -630,14 +828,8 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Padding(
-          padding: EdgeInsets.symmetric(vertical: 8),
-          child: Text(
-            'تفاصيل أرباح الطلبات المكتملة',
-            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
-          ),
-        ),
-        ...completed.map((o) => Card(
+        _subTitle('تفاصيل أرباح الطلبات المكتملة', Icons.trending_up_rounded),
+        _grid(completed.map((o) => Card(
           margin: const EdgeInsets.only(bottom: 9),
           child: Padding(
             padding: const EdgeInsets.all(14),
@@ -659,14 +851,14 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
                     Text('ربح المدرس: ${money(o['teacher_profit'])}',
                         style: const TextStyle(
                           fontWeight: FontWeight.w900,
-                          color: Color(0xFF168450),
+                          color: Color(0xFF0E8A5F),
                         )),
                   ],
                 ),
               ],
             ),
           ),
-        )),
+        )).toList()),
       ],
     );
   }
@@ -708,48 +900,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
         const SizedBox(height: 9),
         if (filtered.isEmpty)
           const _TeacherEmpty(text: 'لا توجد مبيعات مطابقة'),
-        ...filtered.take(orderLimit)
-          .map(
-            (o) => Card(
-              color: BusinessBrand.pastel(
-                isCancelled(o) ? BusinessBrand.danger :
-                isDone(o) ? BusinessBrand.success : BusinessBrand.warning,
-                strength: .075,
-              ),
-              margin: const EdgeInsets.only(bottom: 10),
-              child: ListTile(
-                leading: Icon(
-                  isCancelled(o)
-                      ? Icons.cancel_outlined
-                      : isDone(o)
-                      ? Icons.check_circle_outline
-                      : Icons.schedule_rounded,
-                ),
-                title: Text(
-                  '${o['order_number'] ?? o['id']} — ${o['title'] ?? 'ملزمة'}',
-                  style: const TextStyle(fontWeight: FontWeight.w900),
-                ),
-                subtitle: Text(
-                  'الطالب: ${_studentName(o)}\nالنسخ: ${o['qty'] ?? 1} • ${_date(o['created_at'])} • الحالة: ${o['status'] ?? '-'}',
-                ),
-                trailing: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      money(o['total']),
-                      style: const TextStyle(fontWeight: FontWeight.w900),
-                    ),
-                    Text(
-                      'ربحك ${money(o['teacher_profit'])}',
-                      style: const TextStyle(fontSize: 11, color: Colors.green),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          )
-          .toList(),
+        _grid(filtered.take(orderLimit).map(_orderCard).toList()),
         if (filtered.length > orderLimit)
           OutlinedButton.icon(
             onPressed: () => setState(() => orderLimit += 36),
@@ -762,46 +913,28 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
 
   Widget _finance(num earned, num paid, num balance) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              children: [
-                _line('إجمالي الأرباح', money(earned)),
-                _line('المبلغ المدفوع', money(paid)),
-                const Divider(),
-                _line('الرصيد الحالي', money(balance), strong: true),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
         _teacherProfitDetails(),
         const SizedBox(height: 16),
-        const Text(
-          'التسويات السابقة',
-          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
-        ),
+        _subTitle('التسويات السابقة', Icons.receipt_long_rounded),
         const SizedBox(height: 8),
         if (settlements.isEmpty)
           const _TeacherEmpty(text: 'لا توجد تسويات سابقة')
         else
-          ...settlements.map(
+          _grid(settlements.map(
             (s) => Card(
               margin: const EdgeInsets.only(bottom: 9),
               child: ListTile(
-                leading: const Icon(
-                  Icons.receipt_long_rounded,
-                  color: Color(0xFF143B68),
-                ),
+                leading: _tile(Icons.receipt_long_rounded),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16)),
                 title: Text(
                   '${s['receipt_number'] ?? s['id']}',
                   style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
                 subtitle: Text(
-                  '${_date(s['created_at'])}${'${s['payment_method'] ?? ''}'.isNotEmpty ? ' — ${s['payment_method']}' : ''}',
+                  '${_date(s['created_at'])}${_method(s['payment_method']).isNotEmpty ? ' — ${_method(s['payment_method'])}' : ''}',
                 ),
                 trailing: Text(
                   money(s['amount']),
@@ -818,27 +951,22 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
                 ),
               ),
             ),
-          ),
+          ).toList()),
       ],
     );
   }
 
-  Widget _line(String label, String value, {bool strong = false}) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 7),
-    child: Row(
-      children: [
-        Expanded(child: Text(label)),
-        Text(
-          value,
-          style: TextStyle(
-            fontWeight: strong ? FontWeight.w900 : FontWeight.w700,
-            fontSize: strong ? 18 : 15,
-            color: strong ? const Color(0xFF143B68) : null,
-          ),
-        ),
-      ],
-    ),
-  );
+  static String _method(dynamic value) {
+    final v = '${value ?? ''}'.trim();
+    return switch (v.toLowerCase()) {
+      '' || 'null' => '',
+      'cash' => 'نقداً',
+      'transfer' || 'bank' || 'bank_transfer' => 'تحويل',
+      'zaincash' || 'zain_cash' => 'زين كاش',
+      'card' => 'بطاقة',
+      _ => v,
+    };
+  }
 
   static String _date(dynamic value) {
     final s = '${value ?? ''}';

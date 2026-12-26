@@ -5,6 +5,7 @@ import '../data/business_repository.dart';
 import '../data/teacher_publishing_repository.dart';
 import '../models/business_account.dart';
 import '../widgets/business_brand.dart';
+import '../widgets/content_identity.dart';
 
 class TeacherPublishingScreen extends StatefulWidget {
   final BusinessRepository repository;
@@ -296,10 +297,10 @@ class _TeacherPublishingScreenState extends State<TeacherPublishingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return Theme(
+      data: ContentIdentity.of(ContentSection.teacherBooklets).theme(Theme.of(context)),
+      child: Scaffold(
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        foregroundColor: BusinessBrand.navy,
         title: const Text('رفع ومتابعة الملازم', style: TextStyle(fontWeight: FontWeight.w900)),
         actions: [IconButton(onPressed: loading || busy ? null : load, icon: const Icon(Icons.refresh_rounded))],
       ),
@@ -357,7 +358,7 @@ class _TeacherPublishingScreenState extends State<TeacherPublishingScreen> {
                     ],
                   ),
                 ),
-    );
+    ));
   }
 
   Widget _requestCard(Map<String, dynamic> row) {
