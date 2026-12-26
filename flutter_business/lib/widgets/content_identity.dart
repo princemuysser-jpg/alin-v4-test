@@ -5,8 +5,17 @@ import 'package:flutter/material.dart';
 /// Every section keeps the ALIN family look (deep gradient hero, glass
 /// tiles, rounded cards) but owns one colour and one symbol, so the admin
 /// knows at a glance where they are: products are orange, categories cyan,
-/// banners violet, booklets royal blue, books green, the overview ALIN blue.
-enum ContentSection { overview, products, categories, banners, booklets, books }
+/// banners violet, booklets royal blue, books green, teacher courses rose,
+/// the overview ALIN blue.
+enum ContentSection {
+  overview,
+  products,
+  categories,
+  banners,
+  booklets,
+  books,
+  courses,
+}
 
 class ContentIdentity {
   final String title;
@@ -77,6 +86,14 @@ class ContentIdentity {
       deep: Color(0xFF0A4D3C),
       accent: Color(0xFF0E9F6E),
       soft: Color(0xFFDDF5EC),
+    ),
+    ContentSection.courses => const ContentIdentity(
+      title: 'دورات المدرسين',
+      tagline: 'دروس الأساتذة، المراجعة والنشر والإخفاء',
+      icon: Icons.video_library_rounded,
+      deep: Color(0xFF6E0F33),
+      accent: Color(0xFFD23C6E),
+      soft: Color(0xFFFCE7EF),
     ),
   };
 
