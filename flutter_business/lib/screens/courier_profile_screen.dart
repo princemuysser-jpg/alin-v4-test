@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/business_courier_repository.dart';
 import '../data/business_repository.dart';
 import '../models/business_account.dart';
+import '../widgets/content_identity.dart';
 import '../widgets/business_brand.dart';
 
 class CourierProfileScreen extends StatefulWidget {
@@ -91,7 +92,9 @@ class _CourierProfileScreenState extends State<CourierProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return Theme(
+      data: ContentIdentity.of(ContentSection.courierHome).theme(Theme.of(context)),
+      child: Scaffold(
       appBar: AppBar(
         title: const Text('حسابي'),
         actions: [
@@ -144,7 +147,7 @@ class _CourierProfileScreenState extends State<CourierProfileScreen> {
                 );
               },
             ),
-    );
+    ));
   }
 
   Widget _hero() => Container(

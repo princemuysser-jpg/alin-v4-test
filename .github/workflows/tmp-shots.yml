@@ -1,0 +1,28 @@
+name: Tmp shots
+on:
+  push:
+    branches: [courier-id]
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: {flutter-version: '3.44.9', channel: stable, cache: true}
+      - name: Fonts
+        run: |
+          mkdir -p /tmp/fonts
+          curl -sL "https://github.com/google/fonts/raw/main/ofl/cairo/Cairo%5Bslnt,wght%5D.ttf" -o /tmp/fonts/Cairo-Regular.ttf
+          ls -la /tmp/fonts
+      - working-directory: flutter_business
+        run: |
+          flutter pub get
+          flutter analyze lib --no-fatal-warnings --no-fatal-infos 2>&1 | grep -E "error •|warning •|content_identity|teacher_|courier_" || echo "ANALYZE CLEAN FOR TOUCHED FILES"
+          flutter test test/courier_home_test.dart test/teacher_home_test.dart 2>&1 | grep -E "❌|passed|failed|Expected|Actual" | head -30 || true
+          flutter test --update-goldens test/content_shots_test.dart 2>&1 | tail -40 || true
+          SHOT_DESK=1 flutter test --update-goldens test/content_shots_test.dart 2>&1 | tail -20 || true
+          ls -la test/shots
+      - working-directory: flutter_business
+        run: |
+          sudo apt-get install -y -qq imagemagick >/dev/null 2>&1 || true
+          for f in test/shots/*.png; do n=$(basename "$f" .png); convert "$f" -resize 60% -quality 80 "/tmp/$n.jpg"; echo "@@IMG $n"; base64 -w 20000 "/tmp/$n.jpg"; echo "@@END"; done
