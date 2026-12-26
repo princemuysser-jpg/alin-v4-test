@@ -61,7 +61,7 @@ class CourierHomeView extends StatelessWidget {
     builder: (context, constraints) {
       final wide = constraints.maxWidth >= 900;
       final gap = wide ? 18.0 : 12.0;
-      final work = _work();
+      final work = _work(wide);
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -109,7 +109,7 @@ class CourierHomeView extends StatelessWidget {
                 decoration: BoxDecoration(color: current.$3, shape: BoxShape.circle),
               ),
               const SizedBox(width: 7),
-              const Text('حالتك هسه:', style: TextStyle(
+              const Text('حالتك:', style: TextStyle(
                 fontWeight: FontWeight.w800, color: BusinessBrand.ink)),
               const SizedBox(width: 4),
             ]),
@@ -136,7 +136,7 @@ class CourierHomeView extends StatelessWidget {
 
   Widget _shortcuts(bool wide) {
     final items = [
-      ContentShortcut(section: ContentSection.courierActive, label: 'طلبات التوصيل',
+      ContentShortcut(section: ContentSection.courierActive, label: 'الطلبات',
         hint: 'الجديدة واللي بالطريق', onTap: onOpenOrders),
       if (onOpenCompleted != null)
         ContentShortcut(section: ContentSection.courierCompleted, label: 'المكتملة',
@@ -223,7 +223,7 @@ class CourierHomeView extends StatelessWidget {
     ),
   );
 
-  Widget _work() => Column(
+  Widget _work(bool wide) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Row(
@@ -258,7 +258,15 @@ class CourierHomeView extends StatelessWidget {
             icon: Icons.delivery_dining_outlined,
           ),
         ),
-      for (final card in current) ...[card, const SizedBox(height: 10)],
+      if (wide && current.length > 1)
+        LayoutBuilder(builder: (context, box) {
+          final w = (box.maxWidth - 12) / 2;
+          return Wrap(spacing: 12, runSpacing: 12, children: [
+            for (final card in current) SizedBox(width: w, child: card),
+          ]);
+        })
+      else
+        for (final card in current) ...[card, const SizedBox(height: 10)],
     ],
   );
 }
