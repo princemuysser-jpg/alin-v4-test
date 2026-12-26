@@ -24,6 +24,11 @@ jobs:
           ls -la test/shots
       - working-directory: flutter_app
         run: |
+          mkdir -p google_fonts
+          for w in Light Regular Bold ExtraBold; do curl -sL "https://github.com/google/fonts/raw/main/ofl/almarai/Almarai-$w.ttf" -o google_fonts/Almarai-$w.ttf; done
+          ls -la google_fonts
+          printf '    - google_fonts/\n' >> pubspec.yaml
+          tail -3 pubspec.yaml
           flutter pub get
           flutter analyze lib --no-fatal-warnings --no-fatal-infos 2>&1 | grep -E "error •|course" || echo "APP ANALYZE OK"
           flutter test test/catalog_test.dart test/store_fixes_test.dart 2>&1 | grep -E "❌|passed|failed" | head
