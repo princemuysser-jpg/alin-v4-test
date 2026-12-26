@@ -262,7 +262,42 @@ class BusinessRepository {
       _ => query.eq('collector_id', id),
     };
     final raw = await query.order('created_at', ascending: false).limit(2000);
-    return (raw as List).cast<Map<String, dynamic>>();
+    final rows = (raw as List)
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+    await _attachStudentNames(rows);
+    return rows;
+  }
+
+  /// Adds `student_name` to ledger rows from their orders. Best effort:
+  /// a failure here leaves the statement without names, never broken.
+  Future<void> _attachStudentNames(List<Map<String, dynamic>> rows) async {
+    final ids = rows
+        .map((r) => '${r['order_id'] ?? ''}')
+        .where((id) => id.isNotEmpty && id != 'null')
+        .toSet()
+        .toList();
+    if (ids.isEmpty) return;
+    final names = <String, String>{};
+    try {
+      for (var i = 0; i < ids.length; i += 100) {
+        final chunk = ids.sublist(i, i + 100 > ids.length ? ids.length : i + 100);
+        final found = await client
+            .from('orders')
+            .select('id,student_name')
+            .inFilter('id', chunk);
+        for (final o in (found as List)) {
+          final name = '${(o as Map)['student_name'] ?? ''}'.trim();
+          if (name.isNotEmpty && name != 'null') names['${o['id']}'] = name;
+        }
+      }
+    } catch (_) {
+      return;
+    }
+    for (final r in rows) {
+      final name = names['${r['order_id']}'];
+      if (name != null) r['student_name'] = name;
+    }
   }
 
   Future<Map<String, dynamic>> adminCreateAccount(Map<String, dynamic> payload) async {

@@ -231,6 +231,11 @@ class _AdminPartyStatementScreenState
         '${two(parsed.hour)}:${two(parsed.minute)}';
   }
 
+  String _student(Map<String, dynamic> row) {
+    final name = '${row['student_name'] ?? ''}'.trim();
+    return name == 'null' ? '' : name;
+  }
+
   String _shortDate(DateTime? value) {
     if (value == null) return 'غير محدد';
     String two(int v) => v.toString().padLeft(2, '0');
@@ -596,6 +601,20 @@ class _AdminPartyStatementScreenState
                     fontWeight: FontWeight.w700,
                   ),
                 ),
+                if (_student(row).isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      'الطالب: ${_student(row)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Color(0xFF143B68),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
                 const SizedBox(height: 4),
                 Text(
                   _date(row['created_at']),
@@ -1031,11 +1050,12 @@ class _AdminPartyStatementScreenState
                         width: .5,
                       ),
                       columnWidths: const {
-                        0: pw.FlexColumnWidth(1.05),
-                        1: pw.FlexColumnWidth(2.2),
-                        2: pw.FlexColumnWidth(1.15),
-                        3: pw.FlexColumnWidth(1.0),
-                        4: pw.FlexColumnWidth(1.0),
+                        0: pw.FlexColumnWidth(1.0),
+                        1: pw.FlexColumnWidth(1.5),
+                        2: pw.FlexColumnWidth(1.9),
+                        3: pw.FlexColumnWidth(1.1),
+                        4: pw.FlexColumnWidth(0.95),
+                        5: pw.FlexColumnWidth(0.95),
                       },
                       children: [
                         pw.TableRow(
@@ -1044,6 +1064,7 @@ class _AdminPartyStatementScreenState
                           ),
                           children: [
                             _pdfCell('الطلب', bold: true),
+                            _pdfCell('الطالب', bold: true),
                             _pdfCell('المادة', bold: true),
                             _pdfCell('التاريخ', bold: true),
                             _pdfCell('الحصة', bold: true),
@@ -1056,6 +1077,7 @@ class _AdminPartyStatementScreenState
                               _pdfCell(
                                 '${row['order_number'] ?? row['order_id'] ?? '—'}',
                               ),
+                              _pdfCell(_student(row).isEmpty ? '—' : _student(row)),
                               _pdfCell('${row['title'] ?? 'طلب'}'),
                               _pdfCell(_dateOnly(row['created_at'])),
                               _pdfCell(money(_shareFor(row))),

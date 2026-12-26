@@ -25,7 +25,7 @@ Map<String, dynamic> summary() => {
 
 List<Map<String, dynamic>> ledger() => [
   for (var i = 0; i < 80; i++)
-    {'id': 'L$i', 'order_id': 'O$i', 'order_number': 'AL-$i', 'title': 'ملزمة $i',
+    {'id': 'L$i', 'order_id': 'O$i', 'student_name': i.isEven ? 'علي حسين' : null, 'order_number': 'AL-$i', 'title': 'ملزمة $i',
      'total': 9000, 'merchandise_total': 7000, 'delivery_fee': 2000, 'alin': 1000,
      'admin': 0, 'teacher': i.isEven ? 1785.5 : '1785', 'teacher_id': 'T1',
      'library': null, 'library_id': null, 'courier': 2000, 'courier_id': 'C1',
@@ -59,6 +59,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       expect(tester.takeException(), isNull);
       expect(find.textContaining('حركات الطلبات'), findsOneWidget);
+      expect(find.textContaining('الطالب: علي حسين'), findsWidgets);
       await tester.drag(find.byType(ListView), const Offset(0, -3000));
       await tester.pump();
       expect(tester.takeException(), isNull);
