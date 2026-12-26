@@ -18,6 +18,10 @@ enum ContentSection {
   financeSummary,
   financeAdvanced,
   statement,
+  teacherHome,
+  teacherBooklets,
+  teacherOrders,
+  teacherFinance,
 }
 
 class ContentIdentity {
@@ -124,6 +128,40 @@ class ContentIdentity {
       accent: Color(0xFF4F46E5),
       soft: Color(0xFFE9E8FF),
     ),
+    // Teacher portal: teal home, royal-blue booklets, violet sales,
+    // gold earnings; «دوراتي» reuses the rose courses identity.
+    ContentSection.teacherHome => const ContentIdentity(
+      title: 'الرئيسية',
+      tagline: 'ملازمك ومبيعاتك ومستحقاتك',
+      icon: Icons.dashboard_customize_rounded,
+      deep: Color(0xFF033F45),
+      accent: Color(0xFF0EA99B),
+      soft: Color(0xFFDDF6F2),
+    ),
+    ContentSection.teacherBooklets => const ContentIdentity(
+      title: 'ملازمي',
+      tagline: 'ملفاتك وحالات النشر والمراجعة',
+      icon: Icons.auto_stories_rounded,
+      deep: Color(0xFF0A2463),
+      accent: Color(0xFF2257D6),
+      soft: Color(0xFFE5EDFF),
+    ),
+    ContentSection.teacherOrders => const ContentIdentity(
+      title: 'المبيعات والطلاب',
+      tagline: 'طلبات الطلاب على ملازمك',
+      icon: Icons.receipt_long_rounded,
+      deep: Color(0xFF34145F),
+      accent: Color(0xFF7C4DCC),
+      soft: Color(0xFFF0E9FC),
+    ),
+    ContentSection.teacherFinance => const ContentIdentity(
+      title: 'الأرباح والتسويات',
+      tagline: 'أرباحك وتسوياتك ووصولاتك',
+      icon: Icons.account_balance_wallet_rounded,
+      deep: Color(0xFF5C3D00),
+      accent: Color(0xFFB7860B),
+      soft: Color(0xFFFFF4D6),
+    ),
   };
 
   LinearGradient get gradient => LinearGradient(
@@ -209,6 +247,7 @@ class ContentHero extends StatelessWidget {
   final String? actionLabel;
   final IconData actionIcon;
   final VoidCallback? onAction;
+  final VoidCallback? onRefresh;
 
   const ContentHero({
     super.key,
@@ -219,6 +258,7 @@ class ContentHero extends StatelessWidget {
     this.actionLabel,
     this.actionIcon = Icons.add_rounded,
     this.onAction,
+    this.onRefresh,
   });
 
   @override
@@ -354,6 +394,18 @@ class ContentHero extends StatelessWidget {
                     if (wide && hasAction) ...[
                       const SizedBox(width: 12),
                       actionButton(),
+                    ],
+                    if (onRefresh != null) ...[
+                      const SizedBox(width: 6),
+                      IconButton(
+                        tooltip: 'تحديث',
+                        onPressed: onRefresh,
+                        style: IconButton.styleFrom(
+                          backgroundColor: Colors.white.withValues(alpha: .14),
+                          foregroundColor: Colors.white,
+                        ),
+                        icon: const Icon(Icons.refresh_rounded),
+                      ),
                     ],
                   ],
                 ),

@@ -17,8 +17,8 @@ jobs:
       - working-directory: flutter_business
         run: |
           flutter pub get
-          flutter analyze lib --no-fatal-warnings --no-fatal-infos 2>&1 | grep -E "error •|content_identity|admin_store_management|admin_booklets|admin_books|admin_store_view" || echo "ANALYZE CLEAN FOR TOUCHED FILES"
-          flutter test test/admin_money_test.dart test/admin_party_statement_test.dart 2>&1 | grep -E "❌|passed|failed|Expected|Actual" | head -30 || true
+          flutter analyze lib --no-fatal-warnings --no-fatal-infos 2>&1 | grep -E "error •|warning •|content_identity|teacher_" || echo "ANALYZE CLEAN FOR TOUCHED FILES"
+          flutter test test/teacher_home_test.dart test/admin_money_test.dart 2>&1 | grep -E "❌|passed|failed|Expected|Actual" | head -30 || true
           flutter test --update-goldens test/content_shots_test.dart 2>&1 | tail -40 || true
           SHOT_DESK=1 flutter test --update-goldens test/content_shots_test.dart 2>&1 | tail -20 || true
           ls -la test/shots

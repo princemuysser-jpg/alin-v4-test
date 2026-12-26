@@ -4,6 +4,7 @@ import '../core/business_format.dart';
 import '../core/teacher_summary.dart';
 import 'admin_ui.dart';
 import 'business_brand.dart';
+import 'content_identity.dart';
 
 /// Teacher home: what you are owed, how your booklets sell, and anything
 /// the platform sent back for changes.
@@ -17,6 +18,8 @@ class TeacherHomeView extends StatelessWidget {
   final VoidCallback onOpenBooklets;
   final VoidCallback onOpenOrders;
   final VoidCallback onOpenFinance;
+  final VoidCallback? onOpenCourses;
+  final Future<void> Function()? onRefresh;
 
   const TeacherHomeView({
     super.key,
@@ -27,6 +30,8 @@ class TeacherHomeView extends StatelessWidget {
     required this.onOpenBooklets,
     required this.onOpenOrders,
     required this.onOpenFinance,
+    this.onOpenCourses,
+    this.onRefresh,
   });
 
   @override
@@ -40,30 +45,27 @@ class TeacherHomeView extends StatelessWidget {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AdminUi.header(
+          ContentHero(
+            section: ContentSection.teacherHome,
             title: 'هلا أستاذ $name',
-            subtitle: 'ملازمك ومبيعاتك ومستحقاتك',
-            wide: wide,
-            actions: [
-              FilledButton.icon(
-                onPressed: onUpload,
-                icon: const Icon(Icons.upload_file_rounded, size: 18),
-                label: const Text('رفع ملزمة'),
-              ),
+            tagline: 'ملازمك ومبيعاتك ومستحقاتك بمكان واحد',
+            stats: [
+              ContentStat('منشورة', BusinessFormat.grouped(s.published),
+                  onTap: onOpenBooklets),
+              ContentStat('بالمراجعة', BusinessFormat.grouped(s.inReview),
+                  onTap: onOpenBooklets),
+              ContentStat('نسخ هالشهر', BusinessFormat.grouped(s.copiesThisMonth),
+                  onTap: onOpenOrders),
             ],
+            actionLabel: 'رفع ملزمة',
+            actionIcon: Icons.upload_file_rounded,
+            onAction: onUpload,
+            onRefresh: onRefresh,
           ),
           SizedBox(height: gap),
           _money(),
           SizedBox(height: gap),
-          AdminUi.stats(
-            [
-              _count('منشورة', s.published, BusinessBrand.teal, onOpenBooklets),
-              _count('بالمراجعة', s.inReview, AdminUi.amber, onOpenBooklets),
-              _count('نسخ هالشهر', s.copiesThisMonth, AdminUi.blue, onOpenOrders),
-            ],
-            wide: wide,
-            compact: true,
-          ),
+          _shortcuts(wide),
           if (s.rejected.isNotEmpty) ...[
             SizedBox(height: gap),
             _rejected(),
@@ -87,6 +89,33 @@ class TeacherHomeView extends StatelessWidget {
       );
     },
   );
+
+  Widget _shortcuts(bool wide) {
+    final items = [
+      ContentShortcut(section: ContentSection.teacherBooklets, label: 'ملازمي',
+        hint: 'النشر والمراجعة', onTap: onOpenBooklets),
+      ContentShortcut(section: ContentSection.teacherOrders, label: 'المبيعات',
+        hint: 'طلبات الطلاب', onTap: onOpenOrders),
+      ContentShortcut(section: ContentSection.teacherFinance, label: 'الأرباح',
+        hint: 'التسويات والوصولات', onTap: onOpenFinance),
+      if (onOpenCourses != null)
+        ContentShortcut(section: ContentSection.courses, label: 'دوراتي',
+          hint: 'حضوري أو أونلاين', onTap: onOpenCourses!),
+    ];
+    final perRow = wide ? items.length : 2;
+    final rows = <Widget>[];
+    for (var i = 0; i < items.length; i += perRow) {
+      final chunk = items.sublist(i, (i + perRow).clamp(0, items.length));
+      if (rows.isNotEmpty) rows.add(const SizedBox(height: 10));
+      rows.add(Row(children: [
+        for (var j = 0; j < perRow; j++) ...[
+          if (j > 0) const SizedBox(width: 10),
+          Expanded(child: j < chunk.length ? chunk[j] : const SizedBox()),
+        ],
+      ]));
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows);
+  }
 
   Widget _money() {
     final balance = officialBalance ?? summary.balance;
@@ -154,26 +183,6 @@ class TeacherHomeView extends StatelessWidget {
       ),
     );
   }
-
-  Widget _count(String label, num value, Color color, VoidCallback onTap) =>
-      AdminUi.stat(
-        label: label,
-        hint: '',
-        accent: color,
-        onTap: onTap,
-        value: FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: AlignmentDirectional.centerStart,
-          child: Text(
-            BusinessFormat.grouped(value),
-            style: const TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.w800,
-              color: BusinessBrand.ink,
-            ),
-          ),
-        ),
-      );
 
   Widget _rejected() => AdminUi.panel(
     child: Column(

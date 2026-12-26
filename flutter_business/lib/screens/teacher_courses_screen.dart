@@ -10,10 +10,14 @@ class TeacherCoursesScreen extends StatefulWidget {
   final BusinessRepository repository;
   final BusinessAccount account;
 
+  /// Inside the teacher dashboard: no app bar, laid out in the parent list.
+  final bool embedded;
+
   const TeacherCoursesScreen({
     super.key,
     required this.repository,
     required this.account,
+    this.embedded = false,
   });
 
   @override
@@ -117,6 +121,67 @@ class _TeacherCoursesScreenState extends State<TeacherCoursesScreen> {
   Widget build(BuildContext context) {
     final id = ContentIdentity.of(ContentSection.courses);
     int count(String s) => courses.where((c) => '${c['status']}' == s).length;
+    final hero = ContentHero(
+      section: ContentSection.courses,
+      title: 'دوراتي',
+      tagline: 'أضف دورتك، والإدارة توافق عليها وتطلع للطلاب بالمتجر',
+      stats: [
+        ContentStat('منشورة', loading ? '…' : '${count('published')}'),
+        ContentStat('للمراجعة', loading ? '…' : '${count('pending')}'),
+        ContentStat('مرفوضة', loading ? '…' : '${count('rejected')}'),
+      ],
+      actionLabel: 'إضافة دورة',
+      onAction: () => edit(),
+      onRefresh: widget.embedded ? load : null,
+    );
+    final body = <Widget>[
+      if (loading)
+        const Padding(
+          padding: EdgeInsets.all(40),
+          child: Center(child: CircularProgressIndicator()),
+        )
+      else if (error != null)
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(children: [
+              Text(error!, textAlign: TextAlign.center),
+              const SizedBox(height: 10),
+              FilledButton.icon(
+                onPressed: load,
+                icon: const Icon(Icons.refresh_rounded),
+                label: const Text('إعادة المحاولة'),
+              ),
+            ]),
+          ),
+        )
+      else if (courses.isEmpty)
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(28),
+            child: Column(children: [
+              Icon(Icons.video_library_outlined, size: 40, color: id.accent),
+              const SizedBox(height: 8),
+              const Text('بعدك ما ضفت دورة',
+                style: TextStyle(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 4),
+              const Text('اضغط «إضافة دورة» وعبّي التفاصيل',
+                style: TextStyle(color: Color(0xFF667085), fontSize: 12.5)),
+            ]),
+          ),
+        )
+      else
+        for (final c in courses) _card(c, id),
+    ];
+    if (widget.embedded) {
+      return Theme(
+        data: id.theme(Theme.of(context)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [hero, const SizedBox(height: 12), ...body],
+        ),
+      );
+    }
     return Theme(
       data: id.theme(Theme.of(context)),
       child: Scaffold(
@@ -124,40 +189,13 @@ class _TeacherCoursesScreenState extends State<TeacherCoursesScreen> {
           title: const Text('دوراتي'),
           actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh_rounded))],
         ),
-        body: loading
-            ? const Center(child: CircularProgressIndicator())
-            : error != null
-            ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(error!)))
-            : RefreshIndicator(
-                onRefresh: load,
-                child: ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    ContentHero(
-                      section: ContentSection.courses,
-                      title: 'دوراتي',
-                      tagline: 'أضف دورتك، والإدارة توافق عليها وتطلع للطلاب بالمتجر',
-                      stats: [
-                        ContentStat('منشورة', '${count('published')}'),
-                        ContentStat('للمراجعة', '${count('pending')}'),
-                        ContentStat('مرفوضة', '${count('rejected')}'),
-                      ],
-                      actionLabel: 'إضافة دورة',
-                      onAction: () => edit(),
-                    ),
-                    const SizedBox(height: 12),
-                    if (courses.isEmpty)
-                      const Card(
-                        child: Padding(
-                          padding: EdgeInsets.all(28),
-                          child: Center(child: Text('بعدك ما ضفت دورة')),
-                        ),
-                      )
-                    else
-                      for (final c in courses) _card(c, id),
-                  ],
-                ),
-              ),
+        body: RefreshIndicator(
+          onRefresh: load,
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [hero, const SizedBox(height: 12), ...body],
+          ),
+        ),
       ),
     );
   }
