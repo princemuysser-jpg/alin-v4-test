@@ -1,0 +1,16 @@
+name: Tmp repro
+on:
+  push:
+    branches: [repro-statement]
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: {flutter-version: '3.44.9', channel: stable, cache: true}
+      - working-directory: flutter_business
+        run: |
+          flutter pub get
+          flutter analyze lib/screens/admin_party_statement_screen.dart lib/data/business_repository.dart
+          flutter test test/admin_party_statement_test.dart 2>&1 | tail -80
