@@ -73,7 +73,11 @@ class _AdminFinanceViewState extends State<AdminFinanceView> {
   }
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
+  Widget build(BuildContext context) => Theme(
+    data: ContentIdentity.of(
+      ContentSection.financeSummary,
+    ).theme(Theme.of(context)),
+    child: LayoutBuilder(
     builder: (context, constraints) {
       final wide = constraints.maxWidth >= 900;
       final gap = wide ? 22.0 : 14.0;
@@ -117,6 +121,7 @@ class _AdminFinanceViewState extends State<AdminFinanceView> {
         ],
       );
     },
+  ),
   );
 
   Widget _balanceNotice() {

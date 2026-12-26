@@ -186,9 +186,9 @@ class _AdminFinanceV2ScreenState extends State<AdminFinanceV2Screen> {
     return ContentHero(
       section: ContentSection.financeAdvanced,
       stats: [
-        ContentStat('ربح المنصة', m(overview['platform_profit'])),
+        ContentStat('الربح', m(overview['platform_profit'])),
         ContentStat('للمدرسين', m(overview['teacher_remaining'])),
-        ContentStat('عند المحصّلين', m(overview['collector_remaining'])),
+        ContentStat('للتحصيل', m(overview['collector_remaining'])),
         ContentStat('للمطابع', m(overview['book_supplier_pending'])),
       ],
     );
