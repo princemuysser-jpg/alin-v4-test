@@ -105,9 +105,25 @@ Future<void> loadFonts() async {
   }
 }
 
+ThemeData shotTheme() {
+  // Button and chip styles set their own TextStyle without a family; in tests
+  // that falls back to the box font, so name the loaded family explicitly.
+  final base = BusinessBrand.theme();
+  const family = TextStyle(fontFamily: 'Roboto', fontWeight: FontWeight.w800);
+  return base.copyWith(
+    filledButtonTheme: FilledButtonThemeData(
+      style: base.filledButtonTheme.style!.copyWith(textStyle: const WidgetStatePropertyAll(family)),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: base.outlinedButtonTheme.style!.copyWith(textStyle: const WidgetStatePropertyAll(family)),
+    ),
+    chipTheme: base.chipTheme.copyWith(labelStyle: base.chipTheme.labelStyle!.copyWith(fontFamily: 'Roboto')),
+  );
+}
+
 Widget app(Widget child) => MaterialApp(
   debugShowCheckedModeBanner: false,
-  theme: BusinessBrand.theme(),
+  theme: shotTheme(),
   locale: const Locale('ar'),
   supportedLocales: const [Locale('ar')],
   localizationsDelegates: GlobalMaterialLocalizations.delegates,
