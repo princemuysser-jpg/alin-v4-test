@@ -11,6 +11,7 @@ import '../core/statement_date_filter.dart';
 import '../data/business_finance_repository.dart';
 import '../data/business_repository.dart';
 import '../widgets/alin_receipt_template.dart';
+import '../widgets/content_identity.dart';
 
 class AdminPartyStatementScreen extends StatefulWidget {
   final BusinessRepository repository;
@@ -244,7 +245,9 @@ class _AdminPartyStatementScreenState
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return Theme(
+      data: ContentIdentity.of(ContentSection.statement).theme(Theme.of(context)),
+      child: Scaffold(
       appBar: AppBar(
         title: Text('كشف حساب — $partyName'),
         actions: [
@@ -280,7 +283,7 @@ class _AdminPartyStatementScreenState
               ),
             )
           : _body(),
-    );
+    ));
   }
 
   /// A row that fails to draw shows a short note instead of freezing the page.
@@ -369,8 +372,8 @@ class _AdminPartyStatementScreenState
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFF143B68),
-        borderRadius: BorderRadius.circular(20),
+        gradient: ContentIdentity.of(ContentSection.statement).gradient,
+        borderRadius: BorderRadius.circular(24),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

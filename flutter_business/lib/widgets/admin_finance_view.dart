@@ -4,6 +4,7 @@ import '../core/business_finance_parties.dart';
 import '../core/business_format.dart';
 import 'admin_ui.dart';
 import 'business_brand.dart';
+import 'content_identity.dart';
 
 /// Manager finance: what you earned, who must hand you money, whom you must
 /// pay, and the latest receipts. Every figure comes from the finance service.
@@ -62,6 +63,9 @@ class _AdminFinanceViewState extends State<AdminFinanceView> {
     return BusinessFinanceParties.number(source[key]);
   }
 
+  static String _moneyText(num? value) =>
+      value == null ? 'غير متوفر' : '${BusinessFormat.grouped(value)} د.ع';
+
   num? get _owedByYou {
     final teachers = _value('teacher_remaining');
     if (teachers == null) return null;
@@ -78,49 +82,16 @@ class _AdminFinanceViewState extends State<AdminFinanceView> {
       return AdminUi.page(
         wide: wide,
         children: [
-          AdminUi.header(
-            title: 'المالية',
-            subtitle: 'الأرصدة الرسمية، محسوبة من الطلبات المكتملة والسندات',
-            wide: wide,
-            actions: [
-              OutlinedButton.icon(
-                onPressed: widget.onOpenDetails,
-                icon: const Icon(Icons.account_balance_rounded, size: 18),
-                label: const Text('التفاصيل المالية الكاملة'),
-              ),
+          ContentHero(
+            section: ContentSection.financeSummary,
+            stats: [
+              ContentStat('ربحك', _moneyText(_value('platform_profit'))),
+              ContentStat('إلك', _moneyText(_value('collector_remaining'))),
+              ContentStat('عليك', _moneyText(_owedByYou)),
             ],
-          ),
-          SizedBox(height: gap),
-          AdminUi.stats(
-            [
-              AdminUi.stat(
-                label: 'ربحك',
-                hint: 'ربح المنصة من الطلبات المكتملة',
-                accent: AdminUi.blue,
-                value: AdminUi.amount(_value('platform_profit'), size: 24),
-              ),
-              AdminUi.stat(
-                label: 'إلك',
-                hint: 'عند المكتبات والمندوبين والمطابع',
-                accent: BusinessBrand.teal,
-                value: AdminUi.amount(
-                  _value('collector_remaining'),
-                  size: 24,
-                  color: AdminUi.tealText,
-                ),
-              ),
-              AdminUi.stat(
-                label: 'عليك',
-                hint: 'للمدرسين وتوريد الكتب للمطابع',
-                accent: BusinessBrand.danger,
-                value: AdminUi.amount(
-                  _owedByYou,
-                  size: 24,
-                  color: AdminUi.redText,
-                ),
-              ),
-            ],
-            wide: wide,
+            actionLabel: 'التفاصيل المالية الكاملة',
+            actionIcon: Icons.account_balance_rounded,
+            onAction: widget.onOpenDetails,
           ),
           if (widget.balancesLoading || widget.balancesMissing > 0) ...[
             const SizedBox(height: 12),

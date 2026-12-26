@@ -4,6 +4,7 @@ import '../core/business_format.dart';
 import '../data/business_finance_repository.dart';
 import '../data/business_repository.dart';
 import '../widgets/alin_receipt_template.dart';
+import '../widgets/content_identity.dart';
 import 'admin_party_statement_screen.dart';
 
 class AdminFinanceV2Screen extends StatefulWidget {
@@ -82,7 +83,8 @@ class _AdminFinanceV2ScreenState extends State<AdminFinanceV2Screen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    final id = ContentIdentity.of(ContentSection.financeAdvanced);
+    return Theme(data: id.theme(Theme.of(context)), child: Scaffold(
       appBar: AppBar(
         title: const Text('المالية والتسويات'),
         actions: [
@@ -176,58 +178,19 @@ class _AdminFinanceV2ScreenState extends State<AdminFinanceV2Screen> {
                 ],
               ),
             ),
-    );
+    ));
   }
 
   Widget _overviewCards() {
-    final cards = [
-      ('ربح المنصة', overview['platform_profit'], Icons.trending_up_rounded),
-      ('مستحق المدرسين', overview['teacher_remaining'], Icons.school_rounded),
-      (
-        'ذمم التحصيل',
-        overview['collector_remaining'],
-        Icons.account_balance_wallet_rounded,
-      ),
-      (
-        'توريد كتب للمطابع',
-        overview['book_supplier_pending'],
-        Icons.print_rounded,
-      ),
-    ];
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: cards.length,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        crossAxisSpacing: 10,
-        mainAxisSpacing: 10,
-        childAspectRatio: 1.45,
-      ),
-      itemBuilder: (_, i) {
-        final c = cards[i];
-        return Card(
-          child: Padding(
-            padding: const EdgeInsets.all(13),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(c.$3, color: const Color(0xFF143B68)),
-                const Spacer(),
-                Text(
-                  money(c.$2),
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w900,
-                    color: Color(0xFF143B68),
-                  ),
-                ),
-                Text(c.$1, maxLines: 1, overflow: TextOverflow.ellipsis),
-              ],
-            ),
-          ),
-        );
-      },
+    String m(dynamic v) => v == null ? 'غير متوفر' : money(v);
+    return ContentHero(
+      section: ContentSection.financeAdvanced,
+      stats: [
+        ContentStat('ربح المنصة', m(overview['platform_profit'])),
+        ContentStat('للمدرسين', m(overview['teacher_remaining'])),
+        ContentStat('عند المحصّلين', m(overview['collector_remaining'])),
+        ContentStat('للمطابع', m(overview['book_supplier_pending'])),
+      ],
     );
   }
 
@@ -236,7 +199,18 @@ class _AdminFinanceV2ScreenState extends State<AdminFinanceV2Screen> {
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
-        leading: CircleAvatar(child: Icon(_roleIcon(role))),
+        leading: Container(
+          width: 42,
+          height: 42,
+          decoration: BoxDecoration(
+            color: ContentIdentity.of(ContentSection.financeAdvanced).soft,
+            borderRadius: BorderRadius.circular(13),
+          ),
+          child: Icon(
+            _roleIcon(role),
+            color: ContentIdentity.of(ContentSection.financeAdvanced).accent,
+          ),
+        ),
         title: Text(
           '${account['name'] ?? 'بدون اسم'}',
           style: const TextStyle(fontWeight: FontWeight.w900),
