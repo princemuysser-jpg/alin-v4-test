@@ -1,6 +1,10 @@
 import 'package:alin_business/data/business_repository.dart';
 import 'package:alin_business/screens/admin_party_statement_screen.dart';
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:pdf/widgets.dart' as pw;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -60,4 +64,40 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('long statement prints across pages without freezing', (tester) async {
+    tester.view.physicalSize = const Size(390, 844) * 3;
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    pw.Font font(String name) => pw.Font.ttf(
+      File('/usr/share/fonts/truetype/dejavu/$name.ttf').readAsBytesSync().buffer.asByteData(),
+    );
+    final fonts = (font('DejaVuSans'), font('DejaVuSans-Bold'));
+    Uint8List? bytes;
+    final repo = BusinessRepository(SupabaseClient('http://localhost', 'k', authOptions: const AuthClientOptions(autoRefreshToken: false)));
+    await tester.pumpWidget(MaterialApp(
+      home: Directionality(
+        textDirection: TextDirection.rtl,
+        child: AdminPartyStatementScreen(
+          repository: repo,
+          account: const {'id': 'T1', 'role': 'teacher', 'name': 'استاذ'},
+          debugLoader: () async => [summary(), [...ledger(), ...ledger(), ...ledger()]],
+          debugPdfFonts: fonts,
+          debugOnPdf: (b) => bytes = b,
+        ),
+      ),
+    ));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.runAsync(() async {
+      await tester.tap(find.text('طباعة كشف PDF'));
+      for (var i = 0; i < 100 && bytes == null; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+    });
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(bytes, isNotNull);
+    expect(bytes!.length, greaterThan(1000));
+  });
 }

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import '../core/business_format.dart';
@@ -18,11 +19,17 @@ class AdminPartyStatementScreen extends StatefulWidget {
   /// Test hook: returns `[summary, ledgerRows]` instead of calling Supabase.
   final Future<List<Object>> Function()? debugLoader;
 
+  /// Test hooks for the PDF: local fonts, and a sink instead of the print dialog.
+  final (pw.Font, pw.Font)? debugPdfFonts;
+  final void Function(Uint8List bytes)? debugOnPdf;
+
   const AdminPartyStatementScreen({
     super.key,
     required this.repository,
     required this.account,
     this.debugLoader,
+    this.debugPdfFonts,
+    this.debugOnPdf,
   });
 
   @override
@@ -886,8 +893,10 @@ class _AdminPartyStatementScreenState
     final settlementRows = filteredSettlements;
 
     try {
-      final regular = await PdfGoogleFonts.notoKufiArabicRegular();
-      final bold = await PdfGoogleFonts.notoKufiArabicBold();
+      final regular =
+          widget.debugPdfFonts?.$1 ?? await PdfGoogleFonts.notoKufiArabicRegular();
+      final bold =
+          widget.debugPdfFonts?.$2 ?? await PdfGoogleFonts.notoKufiArabicBold();
       final pdf = pw.Document(
         theme: pw.ThemeData.withFont(base: regular, bold: bold),
       );
@@ -930,12 +939,12 @@ class _AdminPartyStatementScreenState
         pw.MultiPage(
           pageFormat: PdfPageFormat.a4,
           margin: const pw.EdgeInsets.all(28),
+          // Children sit directly in MultiPage so long tables flow onto new
+          // pages; one tall Column cannot be split and froze the print.
+          textDirection: pw.TextDirection.rtl,
+          crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+          maxPages: 200,
           build: (pdfContext) => [
-            pw.Directionality(
-              textDirection: pw.TextDirection.rtl,
-              child: pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-                children: [
                   pw.Container(
                     padding: const pw.EdgeInsets.all(14),
                     decoration: pw.BoxDecoration(
@@ -1121,13 +1130,14 @@ class _AdminPartyStatementScreenState
                       ),
                     ),
                   ),
-                ],
-              ),
-            ),
           ],
         ),
       );
 
+      if (widget.debugOnPdf != null) {
+        widget.debugOnPdf!(await pdf.save());
+        return;
+      }
       await Printing.layoutPdf(
         name: 'alin-statement-$partyId',
         onLayout: (_) => pdf.save(),
