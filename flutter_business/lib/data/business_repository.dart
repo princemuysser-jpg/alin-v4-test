@@ -240,6 +240,31 @@ class BusinessRepository {
     return (raw as List).cast<Map<String, dynamic>>();
   }
 
+  /// Ledger rows for one account only, so a statement never downloads the
+  /// whole ledger. The statement screen still filters exactly on the client.
+  Future<List<Map<String, dynamic>>> adminPartyLedger({
+    required String role,
+    required String partyId,
+  }) async {
+    final id = partyId.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '');
+    if (id.isEmpty) return const [];
+    var query = client
+        .from('ledger')
+        .select('id,order_id,order_number,title,total,merchandise_total,delivery_fee,alin,admin,teacher,teacher_id,library,library_id,courier,courier_id,delegate,delegate_id,collector_role,collector_id,collector_debt,status,settlement_status,supplier,supplier_id,supplier_type,supplier_name,supplier_settlement_status,created_at,settled_at')
+        .eq('is_current', true);
+    query = switch (role) {
+      'teacher' => query.eq('teacher_id', id),
+      'library' => query.or('library_id.eq.$id,collector_id.eq.$id'),
+      'delegate' || 'courier' =>
+        query.or('delegate_id.eq.$id,courier_id.eq.$id,collector_id.eq.$id'),
+      'printer' =>
+        query.or('library_id.eq.$id,supplier_id.eq.$id,collector_id.eq.$id'),
+      _ => query.eq('collector_id', id),
+    };
+    final raw = await query.order('created_at', ascending: false).limit(2000);
+    return (raw as List).cast<Map<String, dynamic>>();
+  }
+
   Future<Map<String, dynamic>> adminCreateAccount(Map<String, dynamic> payload) async {
     final result = await client.functions.invoke('admin-create-account', body: payload).timeout(const Duration(seconds: 30));
     if (result.data is! Map) throw Exception('تعذر إنشاء الحساب');

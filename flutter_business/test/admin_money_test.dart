@@ -351,6 +351,8 @@ void main() {
         expect(find.text('مسوّى'), findsOneWidget);
         expect(find.text('غير متوفر'), findsNWidgets(2));
         expect(find.text('مدير عام'), findsOneWidget);
+        // With "all" selected the list is split by kind.
+        expect(find.text('المندوبون'), findsOneWidget);
         // The pending account comes first.
         expect(find.text('ينتظر موافقتك'), findsOneWidget);
 
@@ -367,7 +369,7 @@ void main() {
         if (size.width >= 900) {
           await tester.tap(find.text('كشف الحساب'));
         } else {
-          await tester.tap(find.byTooltip('كشف الحساب'));
+          await tester.tap(find.text('كشف'));
         }
         expect(events.last, 'statement:L1');
       });

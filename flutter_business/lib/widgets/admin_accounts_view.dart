@@ -103,7 +103,8 @@ class _AdminAccountsViewState extends State<AdminAccountsView> {
       final pending = all.where((a) => '${a['status']}' == 'pending').length;
       final inactive = all.length - active - pending;
       final rows = visible;
-      final shown = showAll ? rows : rows.take(pageSize).toList();
+      final grouped = role == 'all' && search.trim().isEmpty;
+      final shown = showAll || grouped ? rows : rows.take(pageSize).toList();
       return AdminUi.page(
         wide: wide,
         children: [
@@ -200,8 +201,14 @@ class _AdminAccountsViewState extends State<AdminAccountsView> {
                     'ماكو حسابات مطابقة',
                     icon: Icons.manage_accounts_outlined,
                   ),
-                for (final a in shown) wide ? _tableRow(a) : _card(a),
-                if (rows.length > pageSize)
+                if (grouped)
+                  for (final group in _groups(shown)) ...[
+                    _groupHeader(group.$1, group.$2.length),
+                    for (final a in group.$2) wide ? _tableRow(a) : _card(a),
+                  ]
+                else
+                  for (final a in shown) wide ? _tableRow(a) : _card(a),
+                if (!grouped && rows.length > pageSize)
                   Padding(
                     padding: const EdgeInsets.all(8),
                     child: TextButton(
@@ -217,6 +224,48 @@ class _AdminAccountsViewState extends State<AdminAccountsView> {
         ],
       );
     },
+  );
+
+  /// Accounts split by kind, in a fixed order, each group keeping the list order.
+  List<(String, List<Map<String, dynamic>>)> _groups(
+    List<Map<String, dynamic>> rows,
+  ) {
+    String groupOf(Map<String, dynamic> a) => switch ('${a['role']}') {
+      'teacher' => 'المدرسون',
+      'library' => 'المكتبات',
+      'courier' || 'delegate' => 'المندوبون',
+      'printer' => 'المطابع',
+      'admin' || 'accountant' => 'الإدارة',
+      _ => 'حسابات أخرى',
+    };
+    const order = ['المدرسون', 'المكتبات', 'المندوبون', 'المطابع', 'الإدارة', 'حسابات أخرى'];
+    final map = <String, List<Map<String, dynamic>>>{};
+    for (final a in rows) {
+      map.putIfAbsent(groupOf(a), () => []).add(a);
+    }
+    return [
+      for (final name in order)
+        if (map[name]?.isNotEmpty == true) (name, map[name]!),
+    ];
+  }
+
+  Widget _groupHeader(String title, int count) => Container(
+    color: BusinessBrand.runtimeBackground,
+    padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+    child: Row(
+      children: [
+        Text(
+          title,
+          style: const TextStyle(
+            fontWeight: FontWeight.w800,
+            fontSize: 14,
+            color: BusinessBrand.ink,
+          ),
+        ),
+        const SizedBox(width: 8),
+        AdminUi.pill('$count', AdminUi.blue),
+      ],
+    ),
   );
 
   Widget _count(num value) => FittedBox(
@@ -496,10 +545,10 @@ class _AdminAccountsViewState extends State<AdminAccountsView> {
             ),
           ),
           if (BusinessFinanceParties.hasBalance('${a['role']}'))
-            IconButton(
-              tooltip: 'كشف الحساب',
+            TextButton.icon(
               onPressed: () => widget.onOpenStatement(a),
-              icon: const Icon(Icons.receipt_long_outlined, size: 20),
+              icon: const Icon(Icons.receipt_long_outlined, size: 18),
+              label: const Text('كشف'),
             ),
         ],
       ),

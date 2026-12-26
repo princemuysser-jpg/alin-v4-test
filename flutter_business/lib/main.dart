@@ -60,6 +60,20 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (kReleaseMode) {
+    // A broken widget shows a short note instead of a grey box that looks frozen.
+    ErrorWidget.builder = (details) => const Material(
+      color: Colors.transparent,
+      child: Padding(
+        padding: EdgeInsets.all(12),
+        child: Text(
+          'تعذر عرض هذا الجزء. اسحب للتحديث أو ارجع وافتحه من جديد.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: Color(0xFFB42318), fontWeight: FontWeight.w700),
+        ),
+      ),
+    );
+  }
   await _initializeFirebase();
   if (!kIsWeb)
     FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);

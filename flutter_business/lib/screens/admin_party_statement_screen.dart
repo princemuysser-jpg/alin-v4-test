@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../core/business_format.dart';
 import 'package:pdf/pdf.dart';
@@ -13,10 +15,14 @@ class AdminPartyStatementScreen extends StatefulWidget {
   final BusinessRepository repository;
   final Map<String, dynamic> account;
 
+  /// Test hook: returns `[summary, ledgerRows]` instead of calling Supabase.
+  final Future<List<Object>> Function()? debugLoader;
+
   const AdminPartyStatementScreen({
     super.key,
     required this.repository,
     required this.account,
+    this.debugLoader,
   });
 
   @override
@@ -58,18 +64,24 @@ class _AdminPartyStatementScreenState
       error = null;
     });
     try {
-      final values = await Future.wait([
+      final values = widget.debugLoader != null
+          ? await widget.debugLoader!()
+          : await Future.wait<Object>([
         widget.repository.financePartySummaryV2(
           role: role,
           partyId: partyId,
         ),
-        widget.repository.adminLedger(),
-      ]);
+        widget.repository.adminPartyLedger(role: role, partyId: partyId),
+      ]).timeout(const Duration(seconds: 25));
       if (!mounted) return;
       setState(() {
         summary = Map<String, dynamic>.from(values[0] as Map);
         ledger = (values[1] as List).cast<Map<String, dynamic>>();
       });
+    } on TimeoutException {
+      if (mounted) {
+        setState(() => error = 'الاتصال بطيء وتأخر التحميل. اضغط إعادة المحاولة.');
+      }
     } catch (e) {
       if (mounted) {
         setState(() => error = '$e'.replaceFirst('Exception: ', ''));
@@ -79,7 +91,35 @@ class _AdminPartyStatementScreenState
     }
   }
 
+  // Filtering and sorting run once per data/date change, not on every build.
+  Object? _memoKey;
+  List<Map<String, dynamic>> _memoEntries = const [];
+  List<Map<String, dynamic>> _memoSettlements = const [];
+
+  void _ensureMemo() {
+    final key = Object.hash(
+      identityHashCode(ledger),
+      identityHashCode(summary),
+      fromDate,
+      toDate,
+    );
+    if (key == _memoKey) return;
+    _memoKey = key;
+    _memoEntries = _computeEntries();
+    _memoSettlements = _computeSettlements();
+  }
+
   List<Map<String, dynamic>> get partyEntries {
+    _ensureMemo();
+    return _memoEntries;
+  }
+
+  List<Map<String, dynamic>> get filteredSettlements {
+    _ensureMemo();
+    return _memoSettlements;
+  }
+
+  List<Map<String, dynamic>> _computeEntries() {
     final rows = ledger.where(_belongsToParty).where((row) {
       final status = '${row['status'] ?? ''}'.toLowerCase();
       return status != 'cancelled' && status != 'reversed';
@@ -94,7 +134,7 @@ class _AdminPartyStatementScreenState
     return rows;
   }
 
-  List<Map<String, dynamic>> get filteredSettlements {
+  List<Map<String, dynamic>> _computeSettlements() {
     final rows = ((summary['settlements'] as List?) ?? const [])
         .whereType<Map>()
         .map((e) => Map<String, dynamic>.from(e))
@@ -227,39 +267,56 @@ class _AdminPartyStatementScreenState
                 ),
               ),
             )
-          : RefreshIndicator(
-              onRefresh: load,
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(14, 16, 14, 28),
-                children: [
-                  _headerCard(),
-                  const SizedBox(height: 12),
-                  _filterCard(),
-                  const SizedBox(height: 16),
-                  _sectionTitle(
-                    'حركات الطلبات',
-                    '${partyEntries.length} حركة ضمن الفترة',
-                    Icons.receipt_long_rounded,
-                  ),
-                  const SizedBox(height: 8),
-                  if (partyEntries.isEmpty)
-                    _empty('لا توجد حركات طلبات ضمن الفترة المحددة')
-                  else
-                    ...partyEntries.map(_entryCard),
-                  const SizedBox(height: 16),
-                  _sectionTitle(
-                    'سندات التسوية',
-                    '${filteredSettlements.length} سند ضمن الفترة',
-                    Icons.account_balance_wallet_rounded,
-                  ),
-                  const SizedBox(height: 8),
-                  if (filteredSettlements.isEmpty)
-                    _empty('لا توجد سندات تسوية ضمن الفترة المحددة')
-                  else
-                    ...filteredSettlements.map(_settlementCard),
-                ],
-              ),
-            ),
+          : _body(),
+    );
+  }
+
+  /// A row that fails to draw shows a short note instead of freezing the page.
+  Widget _safe(Widget Function() build) {
+    try {
+      return build();
+    } catch (_) {
+      return _empty('تعذر عرض هذه الحركة');
+    }
+  }
+
+  Widget _body() {
+    final entries = partyEntries;
+    final settlements = filteredSettlements;
+    final items = <Widget Function()>[
+      _headerCard,
+      () => const SizedBox(height: 12),
+      _filterCard,
+      () => const SizedBox(height: 16),
+      () => _sectionTitle(
+        'حركات الطلبات',
+        '${entries.length} حركة ضمن الفترة',
+        Icons.receipt_long_rounded,
+      ),
+      () => const SizedBox(height: 8),
+      if (entries.isEmpty)
+        () => _empty('لا توجد حركات طلبات ضمن الفترة المحددة')
+      else
+        for (final row in entries) () => _entryCard(row),
+      () => const SizedBox(height: 16),
+      () => _sectionTitle(
+        'سندات التسوية',
+        '${settlements.length} سند ضمن الفترة',
+        Icons.account_balance_wallet_rounded,
+      ),
+      () => const SizedBox(height: 8),
+      if (settlements.isEmpty)
+        () => _empty('لا توجد سندات تسوية ضمن الفترة المحددة')
+      else
+        for (final row in settlements) () => _settlementCard(row),
+    ];
+    return RefreshIndicator(
+      onRefresh: load,
+      child: ListView.builder(
+        padding: const EdgeInsets.fromLTRB(14, 16, 14, 28),
+        itemCount: items.length,
+        itemBuilder: (context, i) => _safe(items[i]),
+      ),
     );
   }
 
