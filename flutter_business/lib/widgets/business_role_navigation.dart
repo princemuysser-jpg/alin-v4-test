@@ -25,6 +25,7 @@ import '../screens/printer_booklet_finance_screen.dart';
 import '../screens/printer_dashboard_screen.dart';
 import 'business_brand.dart';
 import 'business_app_mark.dart';
+import 'content_identity.dart';
 
 class BusinessRoleNavigationDrawer extends StatefulWidget {
   final BusinessRepository repository;
@@ -198,14 +199,16 @@ class _BusinessRoleNavigationDrawerState
           _adminSectionTile(
             context,
             4,
-            Icons.inventory_2_rounded,
+            Icons.space_dashboard_rounded,
             'نظرة المحتوى',
+            section: ContentSection.overview,
           ),
           _routeTile(
             context,
             icon: Icons.inventory_2_outlined,
             title: 'المنتجات',
             subtitle: 'الأسعار والمخزون',
+            section: ContentSection.products,
             page: AdminStoreManagementScreen(
               repository: repository,
               initialTab: StoreManagementTab.products,
@@ -216,6 +219,7 @@ class _BusinessRoleNavigationDrawerState
             icon: Icons.category_rounded,
             title: 'الأقسام',
             subtitle: 'أقسام المتجر والشعب الفرعية',
+            section: ContentSection.categories,
             page: AdminStoreManagementScreen(
               repository: repository,
               initialTab: StoreManagementTab.categories,
@@ -227,6 +231,7 @@ class _BusinessRoleNavigationDrawerState
               icon: Icons.auto_stories_rounded,
               title: 'إدارة الملازم',
               subtitle: 'إضافة ملزمة وفلترة ونشر الملازم',
+              section: ContentSection.booklets,
               page: AdminBookletsScreen(repository: repository),
             ),
           if (account.role == 'admin')
@@ -235,6 +240,7 @@ class _BusinessRoleNavigationDrawerState
               icon: Icons.add_circle_outline_rounded,
               title: 'إضافة ملزمة',
               subtitle: 'رفع PDF والغلاف وتحديد المدرس والنسب',
+              section: ContentSection.booklets,
               page: AdminBookletsScreen(repository: repository, openCreate: true),
             ),
           _routeTile(
@@ -242,6 +248,7 @@ class _BusinessRoleNavigationDrawerState
             icon: Icons.menu_book_rounded,
             title: 'إدارة الكتب',
             subtitle: 'المخزون والموردون والنسب',
+            section: ContentSection.books,
             page: AdminBooksScreen(repository: repository),
           ),
           _routeTile(
@@ -680,12 +687,14 @@ class _BusinessRoleNavigationDrawerState
     BuildContext context,
     int value,
     IconData icon,
-    String title,
-  ) {
+    String title, {
+    ContentSection? section,
+  }) {
     final selected = adminSection == value;
     return _menuTile(
       icon: icon,
       title: title,
+      section: section,
       selected: selected,
       onTap: () {
         Navigator.of(context).pop();
@@ -715,11 +724,13 @@ class _BusinessRoleNavigationDrawerState
     required String title,
     required String subtitle,
     required Widget page,
+    ContentSection? section,
   }) {
     return _menuTile(
       icon: icon,
       title: title,
       subtitle: subtitle,
+      section: section,
       onTap: () {
         Navigator.of(context).pop();
         Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
@@ -732,8 +743,10 @@ class _BusinessRoleNavigationDrawerState
     required String title,
     String? subtitle,
     bool selected = false,
+    ContentSection? section,
     required VoidCallback onTap,
   }) {
+    final tint = section == null ? null : ContentIdentity.of(section);
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
       child: Material(
@@ -748,10 +761,17 @@ class _BusinessRoleNavigationDrawerState
             width: 38,
             height: 38,
             decoration: BoxDecoration(
-              color: selected ? Colors.white : BusinessBrand.softBlue,
+              color: tint == null
+                  ? (selected ? Colors.white : BusinessBrand.softBlue)
+                  : null,
+              gradient: tint?.gradient,
               borderRadius: BorderRadius.circular(11),
             ),
-            child: Icon(icon, size: 20, color: BusinessBrand.navy),
+            child: Icon(
+              icon,
+              size: 20,
+              color: tint == null ? BusinessBrand.navy : Colors.white,
+            ),
           ),
           title: Text(
             title,
@@ -874,7 +894,12 @@ class AdminDesktopNavigationSidebar extends StatelessWidget {
                     Icons.inventory_2_rounded,
                     const Color(0xFF0088FF),
                     [
-                      _sectionItem(Icons.inventory_2_rounded, 'نظرة المحتوى', 4),
+                      _sectionItem(
+                        Icons.space_dashboard_rounded,
+                        'نظرة المحتوى',
+                        4,
+                        section: ContentSection.overview,
+                      ),
                       _routeItem(
                         context,
                         Icons.inventory_2_outlined,
@@ -883,6 +908,7 @@ class AdminDesktopNavigationSidebar extends StatelessWidget {
                           repository: repository,
                           initialTab: StoreManagementTab.products,
                         ),
+                        section: ContentSection.products,
                       ),
                       _routeItem(
                         context,
@@ -892,6 +918,7 @@ class AdminDesktopNavigationSidebar extends StatelessWidget {
                           repository: repository,
                           initialTab: StoreManagementTab.categories,
                         ),
+                        section: ContentSection.categories,
                       ),
                       if (account.role == 'admin')
                         _routeItem(
@@ -899,7 +926,8 @@ class AdminDesktopNavigationSidebar extends StatelessWidget {
                           Icons.auto_stories_rounded,
                           'إدارة الملازم',
                           AdminBookletsScreen(repository: repository),
-                        ),
+                        section: ContentSection.booklets,
+                      ),
                       if (account.role == 'admin')
                         _routeItem(
                           context,
@@ -907,12 +935,14 @@ class AdminDesktopNavigationSidebar extends StatelessWidget {
                           'إضافة ملزمة',
                           AdminBookletsScreen(
                             repository: repository, openCreate: true),
-                        ),
+                        section: ContentSection.booklets,
+                      ),
                       _routeItem(
                         context,
                         Icons.menu_book_rounded,
                         'إدارة الكتب',
                         AdminBooksScreen(repository: repository),
+                        section: ContentSection.books,
                       ),
                       _routeItem(
                         context,
@@ -1133,11 +1163,17 @@ class AdminDesktopNavigationSidebar extends StatelessWidget {
     ),
   );
 
-  Widget _sectionItem(IconData icon, String title, int value) {
+  Widget _sectionItem(
+    IconData icon,
+    String title,
+    int value, {
+    ContentSection? section,
+  }) {
     final selected = selectedSection == value;
     return _desktopItem(
       icon: icon,
       title: title,
+      section: section,
       selected: selected,
       onTap: () => onSectionChanged(value),
     );
@@ -1147,10 +1183,12 @@ class AdminDesktopNavigationSidebar extends StatelessWidget {
     BuildContext context,
     IconData icon,
     String title,
-    Widget page,
-  ) => _desktopItem(
+    Widget page, {
+    ContentSection? section,
+  }) => _desktopItem(
     icon: icon,
     title: title,
+    section: section,
     onTap: () =>
         Navigator.of(context).push(MaterialPageRoute(builder: (_) => page)),
   );
@@ -1159,8 +1197,10 @@ class AdminDesktopNavigationSidebar extends StatelessWidget {
     required IconData icon,
     required String title,
     bool selected = false,
+    ContentSection? section,
     required VoidCallback onTap,
   }) {
+    final tint = section == null ? null : ContentIdentity.of(section);
     return Padding(
       padding: const EdgeInsets.only(bottom: 3),
       child: Material(
@@ -1175,11 +1215,27 @@ class AdminDesktopNavigationSidebar extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10.5),
             child: Row(
               children: [
-                Icon(
-                  icon,
-                  color: selected ? const Color(0xFF8EF4E5) : Colors.white70,
-                  size: 19,
-                ),
+                if (tint != null)
+                  Container(
+                    width: 26,
+                    height: 26,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [tint.accent, tint.deep],
+                      ),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: selected ? .7 : .18),
+                      ),
+                    ),
+                    child: Icon(icon, color: Colors.white, size: 16),
+                  )
+                else
+                  Icon(
+                    icon,
+                    color: selected ? const Color(0xFF8EF4E5) : Colors.white70,
+                    size: 19,
+                  ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
