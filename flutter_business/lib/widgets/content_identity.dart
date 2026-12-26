@@ -15,6 +15,9 @@ enum ContentSection {
   booklets,
   books,
   courses,
+  financeSummary,
+  financeAdvanced,
+  statement,
 }
 
 class ContentIdentity {
@@ -95,6 +98,32 @@ class ContentIdentity {
       accent: Color(0xFFD23C6E),
       soft: Color(0xFFFCE7EF),
     ),
+    // Money pages: gold for the summary, emerald-teal for settlements,
+    // indigo for a single account's statement.
+    ContentSection.financeSummary => const ContentIdentity(
+      title: 'الملخص المالي',
+      tagline: 'الأرصدة الرسمية، من الطلبات المكتملة والسندات',
+      icon: Icons.account_balance_wallet_rounded,
+      deep: Color(0xFF5C3D00),
+      accent: Color(0xFFB7860B),
+      soft: Color(0xFFFFF4D6),
+    ),
+    ContentSection.financeAdvanced => const ContentIdentity(
+      title: 'المالية والتسويات',
+      tagline: 'الذمم والتسويات والأرباح لكل حساب',
+      icon: Icons.account_balance_rounded,
+      deep: Color(0xFF04443F),
+      accent: Color(0xFF0F8F84),
+      soft: Color(0xFFDDF4F1),
+    ),
+    ContentSection.statement => const ContentIdentity(
+      title: 'كشف حساب',
+      tagline: 'حركات الحساب وسندات التسوية',
+      icon: Icons.receipt_long_rounded,
+      deep: Color(0xFF1C1A63),
+      accent: Color(0xFF4F46E5),
+      soft: Color(0xFFE9E8FF),
+    ),
   };
 
   LinearGradient get gradient => LinearGradient(
@@ -143,6 +172,19 @@ class ContentIdentity {
     ),
     progressIndicatorTheme: base.progressIndicatorTheme.copyWith(
       color: accent,
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: ButtonStyle(
+        backgroundColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? soft : Colors.white,
+        ),
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? deep : const Color(0xFF475467),
+        ),
+        side: WidgetStatePropertyAll(
+          BorderSide(color: accent.withValues(alpha: .30)),
+        ),
+      ),
     ),
   );
 }
