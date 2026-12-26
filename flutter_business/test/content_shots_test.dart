@@ -81,7 +81,7 @@ http.Client mock() => MockClient((request) async {
     body = request.url.query.contains('teacher') ? accounts.take(1).toList() : accounts;
   }
   return http.Response(jsonEncode(body), 200,
-      headers: {'content-type': 'application/json; charset=utf-8'});
+      request: request, headers: {'content-type': 'application/json; charset=utf-8'});
 });
 
 Future<void> loadFonts() async {
