@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../core/arabic_search.dart';
 import '../core/device_store.dart';
 import '../data/alin_repository.dart';
+import '../models/teacher_course.dart';
 import '../models/catalog.dart';
 
 class AppController extends ChangeNotifier {
@@ -30,6 +31,9 @@ class AppController extends ChangeNotifier {
   bool sessionReady = false;
 
   final List<CartItem> cart = [];
+
+  /// Published teacher courses shown on the store home.
+  List<TeacherCourse> courses = const [];
   final Set<String> favorites = {};
   final Set<String> readNotifications = {};
   DateTime? lastNotificationRefresh;
@@ -96,6 +100,11 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> refreshCatalog() async {
+    // Courses load beside the catalog and never delay or block it.
+    unawaited(repository.loadCourses().then((value) {
+      courses = value;
+      notifyListeners();
+    }).catchError((_) {}));
     try {
       error = null;
       bootstrap = await repository.loadBootstrap();

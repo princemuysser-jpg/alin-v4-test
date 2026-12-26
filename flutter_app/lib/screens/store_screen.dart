@@ -6,6 +6,8 @@ import '../models/catalog.dart';
 import '../widgets/alin_network_image.dart';
 import '../widgets/product_card.dart';
 import '../widgets/alin_icons.dart';
+import '../widgets/course_card.dart';
+import '../models/teacher_course.dart';
 
 class StoreScreen extends StatefulWidget {
   const StoreScreen({super.key});
@@ -207,9 +209,13 @@ class _StoreScreenState extends State<StoreScreen> {
     final products = all.where((e) => e.isProduct).take(10).toList();
     final mixed = all.take(10).toList();
 
+    final courses = AppScope.of(context).courses;
     final sections = <Widget>[];
     if (offers.isNotEmpty) {
       sections.add(_ShelfSection(title: 'عروض الآن', subtitle: 'خصومات مختارة من منصة آلين', items: offers.take(10).toList()));
+    }
+    if (courses.isNotEmpty) {
+      sections.add(_CoursesShelf(courses: courses));
     }
     if (mixed.isNotEmpty) {
       sections.add(_ShelfSection(title: 'مختارات آلين', subtitle: 'منتجات وملازم نقترحها إلك', items: mixed));
@@ -438,6 +444,55 @@ class _ShelfSection extends StatelessWidget {
               itemBuilder: (context, index) => SizedBox(
                 width: roomy ? 190 : 162,
                 child: ProductCard(item: items[index]),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CoursesShelf extends StatelessWidget {
+  final List<TeacherCourse> courses;
+  const _CoursesShelf({required this.courses});
+
+  @override
+  Widget build(BuildContext context) {
+    final roomy = MediaQuery.sizeOf(context).width >= 700;
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: roomy ? 20 : 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              const Expanded(
+                child: _SectionHeading(
+                  title: 'دورات الأساتذة',
+                  subtitle: 'سجّل بدورة حضورية أو أونلاين مع أستاذك',
+                ),
+              ),
+              if (courses.length > 1)
+                TextButton(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const CoursesScreen()),
+                  ),
+                  child: Text('عرض الكل (${courses.length})'),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            height: roomy ? 272 : 250,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: courses.length.clamp(0, 10),
+              separatorBuilder: (_, __) => const SizedBox(width: 10),
+              itemBuilder: (context, index) => SizedBox(
+                width: roomy ? 280 : 236,
+                child: CourseCard(course: courses[index]),
               ),
             ),
           ),
