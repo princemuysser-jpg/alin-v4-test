@@ -135,9 +135,10 @@ void main() {
   final repo = BusinessRepository(SupabaseClient('http://localhost', 'k',
       httpClient: mock(), authOptions: const AuthClientOptions(autoRefreshToken: false)));
 
+  final desk = Platform.environment['SHOT_DESK'] == '1';
   Future<void> shoot(WidgetTester tester, String name, Widget page) async {
-    tester.view.physicalSize = const Size(1366, 820) * 1.5;
-    tester.view.devicePixelRatio = 1.5;
+    tester.view.physicalSize = desk ? const Size(1366, 820) * 1.5 : const Size(390, 844) * 3;
+    tester.view.devicePixelRatio = desk ? 1.5 : 3;
     addTearDown(tester.view.reset);
     await tester.runAsync(() async {
       await tester.pumpWidget(app(page));

@@ -217,8 +217,34 @@ class ContentHero extends StatelessWidget {
               ),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
+          LayoutBuilder(
+            builder: (context, box) {
+            final wide = box.maxWidth >= 700;
+            final hasAction = actionLabel != null && onAction != null;
+            Widget actionButton() => SizedBox(
+              height: 48,
+              child: FilledButton.icon(
+                onPressed: onAction,
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: id.deep,
+                  padding: const EdgeInsets.symmetric(horizontal: 22),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                ),
+                icon: Icon(actionIcon, size: 20),
+                label: Text(
+                  actionLabel!,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 15,
+                  ),
+                ),
+              ),
+            );
+            return Padding(
+            padding: EdgeInsets.all(wide ? 22 : 18),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -266,6 +292,10 @@ class ContentHero extends StatelessWidget {
                         ],
                       ),
                     ),
+                    if (wide && hasAction) ...[
+                      const SizedBox(width: 12),
+                      actionButton(),
+                    ],
                   ],
                 ),
                 if (stats.isNotEmpty) ...[
@@ -279,32 +309,14 @@ class ContentHero extends StatelessWidget {
                     ],
                   ),
                 ],
-                if (actionLabel != null && onAction != null) ...[
+                if (!wide && hasAction) ...[
                   const SizedBox(height: 14),
-                  SizedBox(
-                    height: 48,
-                    child: FilledButton.icon(
-                      onPressed: onAction,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: id.deep,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(15),
-                        ),
-                      ),
-                      icon: Icon(actionIcon, size: 20),
-                      label: Text(
-                        actionLabel!,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w900,
-                          fontSize: 15,
-                        ),
-                      ),
-                    ),
-                  ),
+                  actionButton(),
                 ],
               ],
             ),
+            );
+            },
           ),
         ],
       ),
