@@ -10,6 +10,7 @@ import '../data/business_finance_repository.dart';
 import '../data/business_notification_repository.dart';
 import '../data/business_repository.dart';
 import '../models/business_account.dart';
+import '../widgets/content_identity.dart';
 import '../widgets/alin_slip_print.dart';
 import '../widgets/business_brand.dart';
 import '../widgets/business_app_mark.dart';
@@ -459,113 +460,179 @@ class _CourierDashboardScreenState extends State<CourierDashboardScreen> {
   }
 
 
-  String get _courierSectionTitle => switch (filter) {
-    'active' => 'طلبات التوصيل',
-    'completed' => 'الطلبات المكتملة',
-    'receipts' => 'الوصولات',
-    _ => 'الرئيسية',
+  static const tabs = ['home', 'active', 'completed', 'receipts'];
+
+  static ContentSection sectionOf(String tab) => switch (tab) {
+    'active' => ContentSection.courierActive,
+    'completed' => ContentSection.courierCompleted,
+    'receipts' => ContentSection.courierReceipts,
+    _ => ContentSection.courierHome,
   };
 
-  IconData get _courierSectionIcon => switch (filter) {
-    'active' => Icons.local_shipping_rounded,
-    'completed' => Icons.task_alt_rounded,
-    'receipts' => Icons.receipt_long_rounded,
-    _ => Icons.dashboard_customize_rounded,
-  };
+  ContentIdentity get ident => ContentIdentity.of(sectionOf(filter));
 
-  Color get _courierSectionColor => switch (filter) {
-    'active' => BusinessBrand.orange,
-    'completed' => BusinessBrand.success,
-    'receipts' => BusinessBrand.navy2,
-    _ => BusinessBrand.teal,
-  };
-
-  Widget _courierSectionHeader() => Row(
-    children: [
-      Container(
-        width: 45,
-        height: 45,
-        decoration: BoxDecoration(
-          color: BusinessBrand.pastel(_courierSectionColor, strength: .16),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Icon(_courierSectionIcon, color: _courierSectionColor),
-      ),
-      const SizedBox(width: 11),
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              _courierSectionTitle,
-              style: const TextStyle(
-                color: BusinessBrand.ink,
-                fontWeight: FontWeight.w900,
-                fontSize: 22,
-              ),
-            ),
-            Text(
-              switch (filter) {
-                'active' => 'الجديدة والمقبولة وقيد التوصيل',
-                'completed' => 'جميع الطلبات التي تم تسليمها',
-                'receipts' => 'وصولات التسليم والبحث',
-                _ => 'ملخص طلباتك وأجورك وحالة عملك',
-              },
-              style: const TextStyle(
-                color: BusinessBrand.muted,
-                fontSize: 12,
-              ),
-            ),
-          ],
-        ),
-      ),
-      IconButton(
-        tooltip: 'تحديث البيانات',
-        onPressed: load,
-        icon: const Icon(Icons.refresh_rounded, color: BusinessBrand.navy),
-      ),
-    ],
-  );
-
-  Widget _courierSidebarItem(String value, IconData icon, String title) {
+  Widget _courierSidebarItem(String value, String title, {int? badge}) {
     final selected = filter == value;
+    final id = ContentIdentity.of(sectionOf(value));
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: Material(
-        color: selected
-            ? Colors.white.withValues(alpha: .16)
-            : Colors.transparent,
+        color: selected ? Colors.white.withValues(alpha: .16) : Colors.transparent,
         borderRadius: BorderRadius.circular(14),
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
           onTap: () => _selectCourierTab(value),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 13),
-            child: Row(
-              children: [
-                Icon(
-                  icon,
-                  color: selected ? const Color(0xFF6AF0D9) : Colors.white70,
-                  size: 21,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    title,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight:
-                          selected ? FontWeight.w900 : FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ],
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: selected
+                ? Colors.white.withValues(alpha: .22) : Colors.transparent),
             ),
+            child: Row(children: [
+              Container(
+                width: 34, height: 34,
+                decoration: BoxDecoration(
+                  gradient: id.gradient,
+                  borderRadius: BorderRadius.circular(11),
+                  border: Border.all(color: Colors.white.withValues(
+                    alpha: selected ? .55 : .18)),
+                ),
+                child: Icon(id.icon, color: Colors.white, size: 19),
+              ),
+              const SizedBox(width: 11),
+              Expanded(child: Text(title, style: TextStyle(
+                color: Colors.white,
+                fontWeight: selected ? FontWeight.w900 : FontWeight.w700))),
+              if (badge != null && badge > 0)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: ContentIdentity.alinOrange,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                  child: Text('$badge', style: const TextStyle(
+                    color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900)),
+                )
+              else if (selected)
+                Container(
+                  width: 7, height: 7,
+                  decoration: const BoxDecoration(
+                    color: ContentIdentity.alinOrange, shape: BoxShape.circle),
+                ),
+            ]),
           ),
         ),
       ),
     );
   }
+
+  Widget _mobileBar(int openCount) {
+    final id = ident;
+    return NavigationBarTheme(
+      data: NavigationBarThemeData(
+        labelTextStyle: WidgetStateProperty.resolveWith((s) => TextStyle(
+          fontSize: 11.5,
+          fontWeight: s.contains(WidgetState.selected)
+            ? FontWeight.w900 : FontWeight.w600,
+          color: s.contains(WidgetState.selected)
+            ? id.deep : BusinessBrand.muted,
+        )),
+        iconTheme: WidgetStateProperty.resolveWith((s) => IconThemeData(
+          color: s.contains(WidgetState.selected)
+            ? id.accent : BusinessBrand.muted,
+        )),
+      ),
+      child: NavigationBar(
+        height: 68,
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        shadowColor: Colors.black26,
+        elevation: 6,
+        indicatorColor: id.soft,
+        animationDuration: const Duration(milliseconds: 350),
+        selectedIndex: tabs.indexOf(filter).clamp(0, tabs.length - 1),
+        onDestinationSelected: (index) => _selectCourierTab(tabs[index]),
+        destinations: [
+          const NavigationDestination(icon: Icon(Icons.dashboard_outlined),
+            selectedIcon: Icon(Icons.dashboard_rounded), label: 'الرئيسية'),
+          NavigationDestination(
+            icon: Badge(
+              isLabelVisible: openCount > 0,
+              label: Text('$openCount'),
+              backgroundColor: ContentIdentity.alinOrange,
+              child: const Icon(Icons.local_shipping_outlined),
+            ),
+            selectedIcon: const Icon(Icons.local_shipping_rounded),
+            label: 'الطلبات',
+          ),
+          const NavigationDestination(icon: Icon(Icons.task_alt_outlined),
+            selectedIcon: Icon(Icons.task_alt_rounded), label: 'المكتملة'),
+          const NavigationDestination(icon: Icon(Icons.receipt_long_outlined),
+            selectedIcon: Icon(Icons.receipt_long_rounded), label: 'الوصولات'),
+        ],
+      ),
+    );
+  }
+
+  Widget _hero(List<Map<String, dynamic>> grouped, {
+    required int newCount,
+    required int inDelivery,
+    required int deliveredToday,
+    required num earned,
+  }) {
+    String n(num v) => loading ? '…' : BusinessFormat.grouped(v);
+    String m(num v) => loading ? '…' : money(v);
+    final done = grouped.where(isDone).toList();
+    return switch (filter) {
+      'active' => ContentHero(
+        section: ContentSection.courierActive,
+        stats: [
+          ContentStat('كل المفتوحة', n(grouped.where((o) => !isClosed(o)).length),
+            onTap: () => setState(() => orderStageFilter = 'all')),
+          ContentStat('جديدة', n(newCount),
+            onTap: () => setState(() => orderStageFilter = 'new')),
+          ContentStat('بالطريق', n(inDelivery),
+            onTap: () => setState(() => orderStageFilter = 'delivery')),
+        ],
+        onRefresh: load,
+      ),
+      'completed' => ContentHero(
+        section: ContentSection.courierCompleted,
+        stats: [
+          ContentStat('كل المكتملة', n(done.length)),
+          ContentStat('سلّمت اليوم', n(deliveredToday)),
+          ContentStat('أجورك', m(earned)),
+        ],
+        onRefresh: load,
+      ),
+      _ => ContentHero(
+        section: ContentSection.courierReceipts,
+        stats: [
+          ContentStat('عدد الوصولات', n(done.length)),
+          ContentStat('مبالغ الطلبات', m(done.fold<num>(0,
+            (sum, o) => sum + number(o['_group_total'])))),
+          ContentStat('أجرة التوصيل', m(done.fold<num>(0,
+            (sum, o) => sum + number(o['_courier_fee'])))),
+        ],
+        onRefresh: load,
+      ),
+    };
+  }
+
+  /// Two columns of cards on wide screens, one on phones.
+  Widget _grid(List<Widget> cards) => LayoutBuilder(builder: (context, box) {
+    if (box.maxWidth < 860 || cards.length < 2) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [for (final c in cards) Padding(
+          padding: const EdgeInsets.only(bottom: 10), child: c)]);
+    }
+    final w = (box.maxWidth - 12) / 2;
+    return Wrap(spacing: 12, runSpacing: 12, children: [
+      for (final c in cards) SizedBox(width: w, child: c),
+    ]);
+  });
 
   Widget _courierSidebarAction(
     IconData icon,
@@ -683,14 +750,11 @@ class _CourierDashboardScreenState extends State<CourierDashboardScreen> {
                       ),
                     ),
                   ),
-                  _courierSidebarItem(
-                    'home', Icons.dashboard_customize_rounded, 'الرئيسية'),
-                  _courierSidebarItem(
-                    'active', Icons.local_shipping_rounded, 'طلبات التوصيل'),
-                  _courierSidebarItem(
-                    'completed', Icons.task_alt_rounded, 'المكتملة'),
-                  _courierSidebarItem(
-                    'receipts', Icons.receipt_long_rounded, 'الوصولات'),
+                  _courierSidebarItem('home', 'الرئيسية'),
+                  _courierSidebarItem('active', 'طلبات التوصيل',
+                    badge: groupedOrders.where((o) => !isClosed(o)).length),
+                  _courierSidebarItem('completed', 'المكتملة'),
+                  _courierSidebarItem('receipts', 'الوصولات'),
                   const SizedBox(height: 10),
                   FilledButton.tonalIcon(
                     onPressed: () => _selectCourierTab('finance'),
@@ -760,26 +824,8 @@ class _CourierDashboardScreenState extends State<CourierDashboardScreen> {
     final desktop = MediaQuery.sizeOf(context).width >= 1020;
     return Scaffold(
       backgroundColor: BusinessBrand.background,
-      bottomNavigationBar: desktop ? null : NavigationBar(
-        height: 70,
-        backgroundColor: Colors.white,
-        indicatorColor: BusinessBrand.softTeal,
-        selectedIndex: const ['home', 'active', 'completed', 'receipts']
-            .indexOf(filter),
-        onDestinationSelected: (index) => _selectCourierTab(
-          const ['home', 'active', 'completed', 'receipts'][index],
-        ),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.dashboard_outlined),
-              selectedIcon: Icon(Icons.dashboard_rounded), label: 'الرئيسية'),
-          NavigationDestination(icon: Icon(Icons.local_shipping_outlined),
-              selectedIcon: Icon(Icons.local_shipping_rounded), label: 'الطلبات'),
-          NavigationDestination(icon: Icon(Icons.task_alt_outlined),
-              selectedIcon: Icon(Icons.task_alt_rounded), label: 'المكتملة'),
-          NavigationDestination(icon: Icon(Icons.receipt_long_outlined),
-              selectedIcon: Icon(Icons.receipt_long_rounded), label: 'الوصولات'),
-        ],
-      ),
+      bottomNavigationBar: desktop ? null : _mobileBar(
+        grouped.where((o) => !isClosed(o)).length),
       appBar: desktop ? null : AppBar(
         backgroundColor: Colors.white,
         foregroundColor: BusinessBrand.navy,
@@ -886,80 +932,126 @@ class _CourierDashboardScreenState extends State<CourierDashboardScreen> {
             ],
           ),
         ],
+        // Thin strip in the current section's colours.
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(3),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 300),
+            height: 3,
+            decoration: BoxDecoration(gradient: ident.gradient),
+          ),
+        ),
       ),
       body: Row(
         children: [
           if (desktop) _courierSidebar(),
-          Expanded(
-            child: RefreshIndicator(
-              onRefresh: load,
-              child: ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: EdgeInsets.symmetric(
-                  horizontal: desktop ? 28 : 14,
-                  vertical: desktop ? 28 : 16,
+          Expanded(child: Theme(
+            data: ident.theme(Theme.of(context)),
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 260),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              layoutBuilder: (current, previous) => Stack(
+                alignment: Alignment.topCenter,
+                children: [...previous, if (current != null) current],
+              ),
+              transitionBuilder: (child, animation) => FadeTransition(
+                opacity: animation,
+                child: SlideTransition(
+                  position: Tween<Offset>(
+                    begin: const Offset(0, .025), end: Offset.zero,
+                  ).animate(animation),
+                  child: child,
                 ),
-                children: [
-                  if (filter != 'receipts' && filter != 'home') ...[
-                    _courierSectionHeader(),
-                    const SizedBox(height: 17),
-                  ],
-                  const SizedBox(height: 14),
-            if (loading)
-              const Padding(
-                padding: EdgeInsets.all(36),
-                child: Center(child: CircularProgressIndicator()),
-              )
-            else if (error != null)
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
+              ),
+              child: KeyedSubtree(
+                key: ValueKey('courier-tab-$filter'),
+                child: RefreshIndicator(
+                  onRefresh: load,
+                  child: ListView(
+                    // Each tab keeps its own scroll position.
+                    key: PageStorageKey('courier-scroll-$filter'),
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: desktop ? 28 : 14,
+                      vertical: desktop ? 28 : 16,
+                    ),
                     children: [
-                      Text(error!),
-                      const SizedBox(height: 8),
-                      OutlinedButton(
-                        onPressed: load,
-                        child: const Text('إعادة المحاولة'),
-                      ),
+                      Center(child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 1180),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (filter != 'home') ...[
+                              _hero(grouped,
+                                newCount: newCount,
+                                inDelivery: inDeliveryCount,
+                                deliveredToday: deliveredToday,
+                                earned: profit),
+                              const SizedBox(height: 14),
+                            ],
+                            if (loading)
+                              const Padding(
+                                padding: EdgeInsets.all(36),
+                                child: Center(child: CircularProgressIndicator()),
+                              )
+                            else if (error != null)
+                              Card(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(16),
+                                  child: Column(
+                                    children: [
+                                      Text(error!, textAlign: TextAlign.center),
+                                      const SizedBox(height: 8),
+                                      FilledButton.icon(
+                                        onPressed: load,
+                                        icon: const Icon(Icons.refresh_rounded),
+                                        label: const Text('إعادة المحاولة'),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              )
+                            else if (filter == 'home')
+                              _home(
+                                grouped,
+                                waiting: newCount,
+                                onTheWay: inDeliveryCount,
+                                deliveredToday: deliveredToday,
+                                earned: profit,
+                              )
+                            else if (filter == 'receipts')
+                              _receiptCenter(grouped)
+                            else ...[
+                              if (filter == 'active') _activeOrdersToolbar(grouped),
+                              if (filter == 'completed') _completedOrdersToolbar(),
+                              const SizedBox(height: 12),
+                              if (visibleOrders.isEmpty)
+                                Card(
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(28),
+                                    child: Column(children: [
+                                      Icon(ident.icon, size: 40, color: ident.accent),
+                                      const SizedBox(height: 8),
+                                      const Text(
+                                        'لا توجد طلبات مطابقة حالياً',
+                                        style: TextStyle(fontWeight: FontWeight.w800),
+                                      ),
+                                    ]),
+                                  ),
+                                )
+                              else
+                                _grid(visibleOrders.map(orderCard).toList()),
+                            ],
+                          ],
+                        ),
+                      )),
                     ],
                   ),
                 ),
-              )
-            else if (filter == 'home')
-              _home(
-                grouped,
-                waiting: newCount,
-                onTheWay: inDeliveryCount,
-                deliveredToday: deliveredToday,
-                earned: profit,
-              )
-            else if (filter == 'receipts')
-              _receiptCenter(grouped)
-            else ...[
-              if (filter == 'active') _activeOrdersToolbar(grouped),
-              if (filter == 'completed') _completedOrdersToolbar(),
-              if (filter == 'active' || filter == 'completed')
-                const SizedBox(height: 12),
-              if (visibleOrders.isEmpty)
-                const Card(
-                  child: Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Center(
-                      child: Text(
-                        'لا توجد طلبات مطابقة حالياً',
-                        style: TextStyle(fontWeight: FontWeight.w800),
-                      ),
-                    ),
-                  ),
-                )
-              else
-                ...visibleOrders.map(orderCard),
-            ],
-                ],
               ),
             ),
-          ),
+          )),
         ],
       ),
     );
@@ -1032,6 +1124,9 @@ class _CourierDashboardScreenState extends State<CourierDashboardScreen> {
       openCount: open.length,
       onOpenOrders: () => _selectCourierTab('active'),
       onOpenAccount: () => _selectCourierTab('finance'),
+      onOpenCompleted: () => _selectCourierTab('completed'),
+      onOpenReceipts: () => _selectCourierTab('receipts'),
+      onRefresh: load,
     );
   }
 
@@ -1111,14 +1206,6 @@ class _CourierDashboardScreenState extends State<CourierDashboardScreen> {
       ].map((value) => '${value ?? ''}'.toLowerCase()).join(' ');
       return haystack.contains(query);
     }).toList();
-    final totalAmounts = completed.fold<num>(
-      0,
-      (sum, order) => sum + number(order['_group_total']),
-    );
-    final totalDelivery = completed.fold<num>(
-      0,
-      (sum, order) => sum + number(order['_courier_fee']),
-    );
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -1126,126 +1213,6 @@ class _CourierDashboardScreenState extends State<CourierDashboardScreen> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(color: BusinessBrand.border),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 52,
-                    height: 52,
-                    decoration: BoxDecoration(
-                      color: BusinessBrand.softBlue,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: const Icon(
-                      Icons.receipt_long_rounded,
-                      color: BusinessBrand.navy,
-                      size: 29,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'الوصولات',
-                          style: TextStyle(
-                            fontSize: 23,
-                            fontWeight: FontWeight.w900,
-                            color: BusinessBrand.navy,
-                          ),
-                        ),
-                        SizedBox(height: 3),
-                        Text(
-                          'وصولات الطلبات المكتملة بصورة مرتبة مثل صفحة الويب القديمة.',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: BusinessBrand.muted,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 13,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: BusinessBrand.navy,
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                    child: Text(
-                      '${completed.length}',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w900,
-                        fontSize: 16,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: [
-                SizedBox(
-                  width: desktop
-                      ? (constraints.maxWidth - 30) / 4
-                      : (constraints.maxWidth - 10) / 2,
-                  child: _Metric(
-                    label: 'جميع الوصولات',
-                    value: '${completed.length}',
-                    icon: Icons.receipt_long_rounded,
-                    accent: BusinessBrand.navy,
-                  ),
-                ),
-                SizedBox(
-                  width: desktop
-                      ? (constraints.maxWidth - 30) / 4
-                      : (constraints.maxWidth - 10) / 2,
-                  child: _Metric(
-                    label: 'الطلبات المكتملة',
-                    value: '${completed.length}',
-                    icon: Icons.task_alt_rounded,
-                    accent: BusinessBrand.teal,
-                  ),
-                ),
-                SizedBox(
-                  width: desktop
-                      ? (constraints.maxWidth - 30) / 4
-                      : (constraints.maxWidth - 10) / 2,
-                  child: _Metric(
-                    label: 'إجمالي مبالغ الطلبات',
-                    value: money(totalAmounts),
-                    icon: Icons.payments_rounded,
-                    accent: BusinessBrand.orange,
-                  ),
-                ),
-                SizedBox(
-                  width: desktop
-                      ? (constraints.maxWidth - 30) / 4
-                      : (constraints.maxWidth - 10) / 2,
-                  child: _Metric(
-                    label: 'أجرة التوصيل',
-                    value: money(totalDelivery),
-                    icon: Icons.account_balance_wallet_rounded,
-                    accent: BusinessBrand.navy2,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
             TextField(
               onChanged: (value) => setState(() => receiptSearch = value),
               decoration: const InputDecoration(
@@ -1262,7 +1229,7 @@ class _CourierDashboardScreenState extends State<CourierDashboardScreen> {
                   vertical: 12,
                 ),
                 decoration: BoxDecoration(
-                  color: BusinessBrand.softBlue,
+                  color: ident.soft,
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: const Row(
@@ -1273,7 +1240,7 @@ class _CourierDashboardScreenState extends State<CourierDashboardScreen> {
                         'رقم الوصول / الطلب',
                         style: TextStyle(
                           fontWeight: FontWeight.w900,
-                          color: BusinessBrand.navy,
+                          color: Color(0xFF1E2370),
                         ),
                       ),
                     ),
@@ -1283,7 +1250,7 @@ class _CourierDashboardScreenState extends State<CourierDashboardScreen> {
                         'النوع',
                         style: TextStyle(
                           fontWeight: FontWeight.w900,
-                          color: BusinessBrand.navy,
+                          color: Color(0xFF1E2370),
                         ),
                       ),
                     ),
@@ -1292,7 +1259,7 @@ class _CourierDashboardScreenState extends State<CourierDashboardScreen> {
                         'التاريخ',
                         style: TextStyle(
                           fontWeight: FontWeight.w900,
-                          color: BusinessBrand.navy,
+                          color: Color(0xFF1E2370),
                         ),
                       ),
                     ),
@@ -1302,7 +1269,7 @@ class _CourierDashboardScreenState extends State<CourierDashboardScreen> {
                         'المبلغ',
                         style: TextStyle(
                           fontWeight: FontWeight.w900,
-                          color: BusinessBrand.navy,
+                          color: Color(0xFF1E2370),
                         ),
                       ),
                     ),
@@ -1312,7 +1279,7 @@ class _CourierDashboardScreenState extends State<CourierDashboardScreen> {
                         'الحالة',
                         style: TextStyle(
                           fontWeight: FontWeight.w900,
-                          color: BusinessBrand.navy,
+                          color: Color(0xFF1E2370),
                         ),
                       ),
                     ),
@@ -1323,7 +1290,7 @@ class _CourierDashboardScreenState extends State<CourierDashboardScreen> {
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontWeight: FontWeight.w900,
-                          color: BusinessBrand.navy,
+                          color: Color(0xFF1E2370),
                         ),
                       ),
                     ),
@@ -1376,12 +1343,12 @@ class _CourierDashboardScreenState extends State<CourierDashboardScreen> {
   }
 
   Widget _activeOrdersToolbar(List<Map<String, dynamic>> grouped) {
-    final filters = <(String, String, String, Color)>[
-      ('all', 'الكل', '🚚', BusinessBrand.navy),
-      ('new', 'جديد', '🆕', BusinessBrand.orange),
-      ('accepted', 'مقبول', '✅', const Color(0xFF7C3AED)),
-      ('picked_up', 'مستلم', '📦', const Color(0xFF0088FF)),
-      ('delivery', 'بالطريق', '🛵', BusinessBrand.teal),
+    final filters = <(String, String, IconData, Color)>[
+      ('all', 'الكل', Icons.local_shipping_rounded, const Color(0xFF7A2E00)),
+      ('new', 'جديد', Icons.fiber_new_rounded, const Color(0xFFE8730C)),
+      ('accepted', 'مقبول', Icons.thumb_up_alt_rounded, const Color(0xFF7C3AED)),
+      ('picked_up', 'مستلم', Icons.inventory_2_rounded, const Color(0xFF0088FF)),
+      ('delivery', 'بالطريق', Icons.two_wheeler_rounded, BusinessBrand.teal),
     ];
 
     return Container(
@@ -1389,7 +1356,7 @@ class _CourierDashboardScreenState extends State<CourierDashboardScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: BusinessBrand.border),
+        border: Border.all(color: ident.accent.withValues(alpha: .18)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1417,7 +1384,10 @@ class _CourierDashboardScreenState extends State<CourierDashboardScreen> {
                     selected: selected,
                     onSelected: (_) =>
                         setState(() => orderStageFilter = item.$1),
-                    label: Text('${item.$3} ${item.$2}  $count'),
+                    showCheckmark: false,
+                    avatar: Icon(item.$3, size: 17,
+                      color: selected ? Colors.white : item.$4),
+                    label: Text('${item.$2}  $count'),
                     selectedColor: item.$4,
                     backgroundColor: item.$4.withValues(alpha: .07),
                     labelStyle: TextStyle(
@@ -1443,7 +1413,7 @@ class _CourierDashboardScreenState extends State<CourierDashboardScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: BusinessBrand.border),
+        border: Border.all(color: ident.accent.withValues(alpha: .18)),
       ),
       child: TextField(
         onChanged: (value) => setState(() => orderSearch = value),
@@ -1456,97 +1426,4 @@ class _CourierDashboardScreenState extends State<CourierDashboardScreen> {
     );
   }
 
-}
-
-class _Metric extends StatelessWidget {
-  final String label;
-  final String value;
-  final IconData icon;
-  final Color accent;
-
-  const _Metric({
-    required this.label,
-    required this.value,
-    required this.icon,
-    required this.accent,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final deep = Color.lerp(accent, Colors.black, .10)!;
-
-    return Container(
-      constraints: const BoxConstraints(minHeight: 108),
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
-          colors: [accent, deep],
-        ),
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: accent.withValues(alpha: .20),
-            blurRadius: 16,
-            offset: const Offset(0, 7),
-          ),
-        ],
-      ),
-      child: Stack(
-        children: [
-          PositionedDirectional(
-            end: -8,
-            top: 24,
-            child: Icon(
-              icon,
-              size: 82,
-              color: Colors.white.withValues(alpha: .16),
-            ),
-          ),
-          Positioned(
-            left: 0,
-            right: 0,
-            top: 58,
-            child: Container(
-              height: 1,
-              color: Colors.black.withValues(alpha: .10),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 13.5,
-                    height: 1.15,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  value,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 24,
-                    height: 1.1,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: .2,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }

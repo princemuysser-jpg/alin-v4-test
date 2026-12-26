@@ -22,6 +22,10 @@ enum ContentSection {
   teacherBooklets,
   teacherOrders,
   teacherFinance,
+  courierHome,
+  courierActive,
+  courierCompleted,
+  courierReceipts,
 }
 
 class ContentIdentity {
@@ -161,6 +165,40 @@ class ContentIdentity {
       deep: Color(0xFF5C3D00),
       accent: Color(0xFFB7860B),
       soft: Color(0xFFFFF4D6),
+    ),
+    // Courier portal: ocean home, orange deliveries, green completed,
+    // indigo receipts.
+    ContentSection.courierHome => const ContentIdentity(
+      title: 'الرئيسية',
+      tagline: 'شغلك وأجورك وحالتك بمكان واحد',
+      icon: Icons.delivery_dining_rounded,
+      deep: Color(0xFF07394F),
+      accent: Color(0xFF0E8CAB),
+      soft: Color(0xFFDFF3F8),
+    ),
+    ContentSection.courierActive => const ContentIdentity(
+      title: 'طلبات التوصيل',
+      tagline: 'الجديدة والمقبولة واللي بالطريق',
+      icon: Icons.local_shipping_rounded,
+      deep: Color(0xFF7A2E00),
+      accent: Color(0xFFE8730C),
+      soft: Color(0xFFFFEEDD),
+    ),
+    ContentSection.courierCompleted => const ContentIdentity(
+      title: 'الطلبات المكتملة',
+      tagline: 'كل الطلبات اللي سلّمتها',
+      icon: Icons.task_alt_rounded,
+      deep: Color(0xFF0B4F33),
+      accent: Color(0xFF16A34A),
+      soft: Color(0xFFE3F7EA),
+    ),
+    ContentSection.courierReceipts => const ContentIdentity(
+      title: 'الوصولات',
+      tagline: 'وصولات التسليم والبحث بيها',
+      icon: Icons.receipt_long_rounded,
+      deep: Color(0xFF1E2370),
+      accent: Color(0xFF4F5BD5),
+      soft: Color(0xFFE9EBFF),
     ),
   };
 
