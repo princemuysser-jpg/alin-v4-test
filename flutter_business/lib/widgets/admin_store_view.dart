@@ -4,6 +4,7 @@ import '../core/business_finance_parties.dart';
 import '../core/business_format.dart';
 import 'admin_ui.dart';
 import 'business_brand.dart';
+import 'content_identity.dart';
 
 /// Manager store: booklets with price, platform share and copies sold,
 /// what needs review, and products that are running out.
@@ -99,37 +100,15 @@ class _AdminStoreViewState extends State<AdminStoreView> {
       return AdminUi.page(
         wide: wide,
         children: [
-          AdminUi.header(
-            title: 'المتجر',
-            subtitle: 'الملازم والمنتجات وشنو يحتاج انتباهك',
-            wide: wide,
-            actions: [
-              FilledButton.icon(
-                onPressed: widget.onAddBooklet,
-                icon: const Icon(Icons.add_rounded, size: 18),
-                label: const Text('ملزمة جديدة'),
-              ),
-              OutlinedButton.icon(
-                onPressed: widget.onManageProducts,
-                icon: const Icon(Icons.inventory_2_outlined, size: 18),
-                label: const Text('المنتجات'),
-              ),
-            ],
-          ),
-          SizedBox(height: gap),
-          AdminUi.stats(
-            [
-              AdminUi.stat(
-                label: 'ملازم منشورة',
-                hint: 'من أصل ${BusinessFormat.grouped(booklets.length)} ملزمة',
-                accent: BusinessBrand.teal,
-                value: _count(published),
-              ),
-              AdminUi.stat(
-                label: 'تنتظر مراجعتك',
-                hint: review == 0 ? 'ماكو شي ينتظر' : 'اضغط حتى تشوفها',
-                accent: AdminUi.amber,
-                value: _count(review),
+          ContentHero(
+            section: ContentSection.overview,
+            title: 'المتجر والمحتوى',
+            tagline: 'الملازم والمنتجات وشنو يحتاج انتباهك',
+            stats: [
+              ContentStat('ملازم منشورة', BusinessFormat.grouped(published)),
+              ContentStat(
+                'تنتظر مراجعتك',
+                BusinessFormat.grouped(review),
                 onTap: review == 0
                     ? null
                     : () => setState(() {
@@ -137,15 +116,48 @@ class _AdminStoreViewState extends State<AdminStoreView> {
                         showAll = false;
                       }),
               ),
-              AdminUi.stat(
-                label: 'نسخ مباعة',
-                hint: 'من الطلبات المسلّمة',
-                accent: AdminUi.blue,
-                value: _count(copies),
-              ),
+              ContentStat('نسخ مباعة', BusinessFormat.grouped(copies)),
             ],
-            wide: wide,
-            compact: true,
+            actionLabel: 'ملزمة جديدة',
+            onAction: widget.onAddBooklet,
+          ),
+          SizedBox(height: gap),
+          LayoutBuilder(
+            builder: (context, c) {
+              final columns = c.maxWidth >= 900 ? 4 : 2;
+              final w = (c.maxWidth - 10 * (columns - 1)) / columns;
+              final items = [
+                ContentShortcut(
+                  section: ContentSection.booklets,
+                  label: 'الملازم',
+                  hint: '${BusinessFormat.grouped(booklets.length)} ملزمة',
+                  onTap: widget.onManageBooklets,
+                ),
+                ContentShortcut(
+                  section: ContentSection.products,
+                  label: 'المنتجات',
+                  hint: '${BusinessFormat.grouped(widget.products.length)} منتج',
+                  onTap: widget.onManageProducts,
+                ),
+                ContentShortcut(
+                  section: ContentSection.categories,
+                  label: 'الأقسام',
+                  hint: 'الترتيب والشعب',
+                  onTap: widget.onManageCategories,
+                ),
+                ContentShortcut(
+                  section: ContentSection.banners,
+                  label: 'الإعلانات',
+                  hint: 'واجهة المتجر',
+                  onTap: widget.onManageBanners,
+                ),
+              ];
+              return Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [for (final i in items) SizedBox(width: w, child: i)],
+              );
+            },
           ),
           SizedBox(height: gap),
           if (wide)
@@ -165,19 +177,6 @@ class _AdminStoreViewState extends State<AdminStoreView> {
         ],
       );
     },
-  );
-
-  Widget _count(num value) => FittedBox(
-    fit: BoxFit.scaleDown,
-    alignment: AlignmentDirectional.centerStart,
-    child: Text(
-      BusinessFormat.grouped(value),
-      style: const TextStyle(
-        fontSize: 24,
-        fontWeight: FontWeight.w800,
-        color: BusinessBrand.ink,
-      ),
-    ),
   );
 
   Widget _bookletPanel({required bool wide}) {

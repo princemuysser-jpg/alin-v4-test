@@ -10,6 +10,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/optimized_store_media.dart';
 import '../data/business_repository.dart';
 import '../widgets/business_brand.dart';
+import '../widgets/content_identity.dart';
 
 enum StoreManagementTab { products, categories, banners }
 
@@ -29,8 +30,31 @@ class AdminStoreManagementScreen extends StatefulWidget {
 }
 
 class _AdminStoreManagementScreenState
-    extends State<AdminStoreManagementScreen> {
+    extends State<AdminStoreManagementScreen>
+    with SingleTickerProviderStateMixin {
   static const _bucket = 'alin-files';
+
+  late final TabController tabs = TabController(
+    length: 3,
+    vsync: this,
+    initialIndex: widget.initialTab.index,
+  )..addListener(() {
+      if (mounted) setState(() {});
+    });
+
+  static const _tabSections = [
+    ContentSection.products,
+    ContentSection.categories,
+    ContentSection.banners,
+  ];
+
+  ContentIdentity get _identity =>
+      ContentIdentity.of(_tabSections[tabs.index]);
+
+  // Colours of the section on screen, for cards inside each tab.
+  static final _products$ = ContentIdentity.of(ContentSection.products);
+  static final _categories$ = ContentIdentity.of(ContentSection.categories);
+  static final _banners$ = ContentIdentity.of(ContentSection.banners);
 
   bool loading = true;
   String? error;
@@ -178,12 +202,11 @@ class _AdminStoreManagementScreenState
 
   @override
   Widget build(BuildContext context) {
-    return DefaultTabController(
-      length: 3,
-      initialIndex: widget.initialTab.index,
+    return Theme(
+      data: _identity.theme(Theme.of(context)),
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('إدارة المتجر'),
+          title: const Text('المتجر والمحتوى'),
           actions: [
             IconButton(
               tooltip: 'تحديث',
@@ -191,8 +214,10 @@ class _AdminStoreManagementScreenState
               icon: const Icon(Icons.refresh_rounded),
             ),
           ],
-          bottom: const TabBar(
-            tabs: [
+          bottom: TabBar(
+            controller: tabs,
+            padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+            tabs: const [
               Tab(icon: Icon(Icons.inventory_2_rounded), text: 'المنتجات'),
               Tab(icon: Icon(Icons.category_rounded), text: 'الأقسام'),
               Tab(icon: Icon(Icons.campaign_rounded), text: 'الإعلانات'),
@@ -204,10 +229,17 @@ class _AdminStoreManagementScreenState
             : error != null
             ? _errorView()
             : TabBarView(
+                controller: tabs,
                 children: [_productsTab(), _categoriesTab(), _bannersTab()],
               ),
       ),
     );
+  }
+
+  @override
+  void dispose() {
+    tabs.dispose();
+    super.dispose();
   }
 
   Widget _errorView() => Center(
@@ -245,10 +277,16 @@ class _AdminStoreManagementScreenState
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          _pageHeader(
-            icon: Icons.inventory_2_rounded,
-            title: 'المنتجات',
-            subtitle: 'إضافة وتعديل القرطاسية والهدايا والمخزون والأسعار',
+          ContentHero(
+            section: ContentSection.products,
+            stats: [
+              ContentStat('كل المنتجات', '${products.length}'),
+              ContentStat(
+                'منشورة',
+                '${products.where((p) => '${p['status'] ?? 'published'}' == 'published').length}',
+              ),
+              ContentStat('مخزون قليل', '${_lowStockCount()}'),
+            ],
             actionLabel: 'إضافة منتج',
             onAction: () => _productDialog(),
           ),
@@ -318,11 +356,18 @@ class _AdminStoreManagementScreenState
               height: 76,
               clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
-                color: BusinessBrand.softBlue,
-                borderRadius: BorderRadius.circular(14),
+                color: _products$.soft,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: _products$.accent.withValues(alpha: .20),
+                ),
               ),
               child: image.isEmpty
-                  ? const Icon(Icons.inventory_2_rounded, size: 30)
+                  ? Icon(
+                      Icons.shopping_bag_rounded,
+                      size: 30,
+                      color: _products$.accent,
+                    )
                   : Image.network(
                       image,
                       fit: BoxFit.cover,
@@ -860,10 +905,16 @@ class _AdminStoreManagementScreenState
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          _pageHeader(
-            icon: Icons.category_rounded,
-            title: 'أقسام المتجر',
-            subtitle: 'إدارة الأقسام والشعب وترتيب ظهورها في المتجر',
+          ContentHero(
+            section: ContentSection.categories,
+            stats: [
+              ContentStat('الأقسام', '${categories.length}'),
+              ContentStat('الشعب', '${subcategories.length}'),
+              ContentStat(
+                'فعّالة',
+                '${categories.where((c) => '${c['status']}' == 'active').length}',
+              ),
+            ],
             actionLabel: 'إضافة قسم',
             onAction: () => _categoryDialog(),
           ),
@@ -885,9 +936,14 @@ class _AdminStoreManagementScreenState
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       child: ExpansionTile(
-        leading: CircleAvatar(
-          backgroundColor: BusinessBrand.softBlue,
-          child: const Icon(Icons.category_rounded, color: BusinessBrand.navy),
+        leading: Container(
+          width: 42,
+          height: 42,
+          decoration: BoxDecoration(
+            gradient: _categories$.gradient,
+            borderRadius: BorderRadius.circular(13),
+          ),
+          child: const Icon(Icons.category_rounded, color: Colors.white),
         ),
         title: Text(
           '${row['name']}',
@@ -1193,10 +1249,15 @@ class _AdminStoreManagementScreenState
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          _pageHeader(
-            icon: Icons.campaign_rounded,
-            title: 'الإعلانات والبنرات',
-            subtitle: 'إدارة إعلانات واجهة المتجر وترتيب ظهورها',
+          ContentHero(
+            section: ContentSection.banners,
+            stats: [
+              ContentStat('كل الإعلانات', '${banners.length}'),
+              ContentStat(
+                'تظهر هسه',
+                '${banners.where((b) => b['active'] == true && '${b['status']}' == 'active').length}',
+              ),
+            ],
             actionLabel: 'إضافة إعلان',
             onAction: () => _bannerDialog(),
           ),
@@ -1224,11 +1285,15 @@ class _AdminStoreManagementScreenState
               height: 96,
               clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
-                color: BusinessBrand.softBlue,
-                borderRadius: BorderRadius.circular(14),
+                color: _banners$.soft,
+                borderRadius: BorderRadius.circular(16),
               ),
               child: image.isEmpty
-                  ? const Icon(Icons.image_rounded, size: 32)
+                  ? Icon(
+                      Icons.campaign_rounded,
+                      size: 34,
+                      color: _banners$.accent,
+                    )
                   : Image.network(
                       image,
                       fit: BoxFit.cover,
@@ -1559,93 +1624,14 @@ class _AdminStoreManagementScreenState
     }
   }
 
-  Widget _pageHeader({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required String actionLabel,
-    required VoidCallback onAction,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        gradient: BusinessBrand.heroGradient,
-        borderRadius: BorderRadius.circular(22),
-      ),
-      child: LayoutBuilder(
-        builder: (context, c) {
-          final info = Row(
-            children: [
-              CircleAvatar(
-                radius: 25,
-                backgroundColor: Colors.white.withValues(alpha: .14),
-                child: Icon(icon, color: Colors.white),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      subtitle,
-                      style: const TextStyle(color: Colors.white70),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          );
-          final button = FilledButton.icon(
-            onPressed: onAction,
-            style: FilledButton.styleFrom(
-              backgroundColor: Colors.white,
-              foregroundColor: BusinessBrand.navy,
-            ),
-            icon: const Icon(Icons.add_rounded),
-            label: Text(actionLabel),
-          );
-          if (c.maxWidth >= 720) {
-            return Row(
-              children: [
-                Expanded(child: info),
-                const SizedBox(width: 16),
-                button,
-              ],
-            );
-          }
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [info, const SizedBox(height: 14), button],
-          );
-        },
-      ),
-    );
-  }
+  Widget _statusChip(String label, {required bool active}) =>
+      ContentStatusPill(active ? 'published' : 'hidden', label: label);
 
-  Widget _statusChip(String label, {required bool active}) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-    decoration: BoxDecoration(
-      color: active ? BusinessBrand.softTeal : Colors.grey.shade200,
-      borderRadius: BorderRadius.circular(99),
-    ),
-    child: Text(
-      label,
-      style: TextStyle(
-        color: active ? Colors.teal.shade800 : Colors.grey.shade700,
-        fontSize: 11,
-        fontWeight: FontWeight.w900,
-      ),
-    ),
-  );
+  int _lowStockCount() => products.where((p) {
+    final stock = num.tryParse('${p['stock'] ?? ''}');
+    final limit = num.tryParse('${p['low_stock_limit'] ?? ''}') ?? 5;
+    return stock != null && stock <= limit;
+  }).length;
 
   Widget _empty(String text) => Card(
     child: Padding(

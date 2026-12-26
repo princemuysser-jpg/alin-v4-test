@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data/business_repository.dart';
 import '../widgets/business_brand.dart';
+import '../widgets/content_identity.dart';
 
 /// Admin-only booklet management, distinct from store books/products.
 class AdminBookletsScreen extends StatefulWidget {
@@ -355,7 +356,8 @@ class _AdminBookletsScreenState extends State<AdminBookletsScreen> {
   @override
   Widget build(BuildContext context) {
     final rows = visible;
-    return Scaffold(
+    final id = ContentIdentity.of(ContentSection.booklets);
+    return Theme(data: id.theme(Theme.of(context)), child: Scaffold(
       appBar: AppBar(title: const Text('إدارة الملازم'),
         actions:[IconButton(onPressed: () => load(),
           tooltip:'تحديث',icon:const Icon(Icons.refresh_rounded))]),
@@ -375,16 +377,19 @@ class _AdminBookletsScreenState extends State<AdminBookletsScreen> {
             itemBuilder:(context,index) {
               if(index==0) return Column(
                 crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-                  Wrap(spacing:8,runSpacing:8,children:[
-                    _stat('الإجمالي',booklets.length,Icons.menu_book_rounded,BusinessBrand.navy),
-                    _stat('المنشورة',booklets.where((b)=>status(b)=='published').length,
-                      Icons.check_circle_rounded,BusinessBrand.success),
-                    _stat('المخفية',booklets.where((b)=>status(b)=='hidden').length,
-                      Icons.visibility_off_rounded,const Color(0xFF7958A8)),
-                    _stat('المسودات والمراجعة',booklets.where((b)=>
-                      {'draft','review','pending'}.contains(status(b))).length,
-                      Icons.edit_note_rounded,BusinessBrand.warning),
-                  ]),
+                  ContentHero(
+                    section: ContentSection.booklets,
+                    stats: [
+                      ContentStat('كل الملازم','${booklets.length}'),
+                      ContentStat('منشورة','${booklets.where((b)=>status(b)=='published').length}',
+                        onTap:()=>setState(()=>statusFilter='published')),
+                      ContentStat('للمراجعة','${booklets.where((b)=>
+                        {'draft','review','pending'}.contains(status(b))).length}',
+                        onTap:()=>setState(()=>statusFilter='review')),
+                      ContentStat('مخفية','${booklets.where((b)=>status(b)=='hidden').length}',
+                        onTap:()=>setState(()=>statusFilter='hidden')),
+                    ],
+                  ),
                   const SizedBox(height:12),
                   Container(padding:const EdgeInsets.all(12),
                     decoration:BusinessBrand.panelDecoration(),child:Column(children:[
@@ -456,16 +461,6 @@ class _AdminBookletsScreenState extends State<AdminBookletsScreen> {
             },
           ),
         ),
-    );
+    ));
   }
-
-  Widget _stat(String title,int value,IconData icon,Color accent) =>
-    Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:10),
-      decoration:BusinessBrand.pastelCard(accent,strength:.12),
-      child:Row(mainAxisSize:MainAxisSize.min,children:[
-        Icon(icon,color:accent,size:18),const SizedBox(width:7),
-        Text('$value',style:const TextStyle(fontWeight:FontWeight.w900)),
-        const SizedBox(width:5),Text(title,style:const TextStyle(fontSize:11)),
-      ]),
-    );
 }
