@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/business_repository.dart';
 import '../widgets/business_brand.dart';
+import '../widgets/content_identity.dart';
 
 class AdminTeacherCoursesScreen extends StatefulWidget {
   final BusinessRepository repository;
@@ -228,7 +229,8 @@ class _AdminTeacherCoursesScreenState extends State<AdminTeacherCoursesScreen> {
         .where((e) => '${e['status']}' == 'published')
         .length;
     final hidden = courses.where((e) => '${e['status']}' == 'hidden').length;
-    return Scaffold(
+    final id = ContentIdentity.of(ContentSection.courses);
+    return Theme(data: id.theme(Theme.of(context)), child: Scaffold(
       appBar: AppBar(
         title: const Text('دورات المدرسين'),
         actions: [
@@ -249,38 +251,18 @@ class _AdminTeacherCoursesScreenState extends State<AdminTeacherCoursesScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  _header(pending),
-                  const SizedBox(height: 12),
-                  LayoutBuilder(
-                    builder: (context, c) {
-                      final columns = c.maxWidth >= 950 ? 4 : 2;
-                      return GridView.count(
-                        crossAxisCount: columns,
-                        crossAxisSpacing: 10,
-                        mainAxisSpacing: 10,
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        childAspectRatio: c.maxWidth >= 950 ? 2.2 : 1.55,
-                        children: [
-                          _metric(
-                            'كل الدورات',
-                            '${courses.length}',
-                            Icons.video_library_rounded,
-                          ),
-                          _metric(
-                            'بانتظار المراجعة',
-                            '$pending',
-                            Icons.hourglass_top_rounded,
-                          ),
-                          _metric('منشورة', '$published', Icons.public_rounded),
-                          _metric(
-                            'مخفية',
-                            '$hidden',
-                            Icons.visibility_off_rounded,
-                          ),
-                        ],
-                      );
-                    },
+                  ContentHero(
+                    section: ContentSection.courses,
+                    stats: [
+                      ContentStat('الكل', '${courses.length}',
+                          onTap: () => setState(() => filter = 'all')),
+                      ContentStat('للمراجعة', '$pending',
+                          onTap: () => setState(() => filter = 'pending')),
+                      ContentStat('منشورة', '$published',
+                          onTap: () => setState(() => filter = 'published')),
+                      ContentStat('مخفية', '$hidden',
+                          onTap: () => setState(() => filter = 'hidden')),
+                    ],
                   ),
                   const SizedBox(height: 12),
                   _filters(),
@@ -299,93 +281,8 @@ class _AdminTeacherCoursesScreenState extends State<AdminTeacherCoursesScreen> {
                 ],
               ),
             ),
-    );
+    ));
   }
-
-  Widget _header(int pending) => Container(
-    padding: const EdgeInsets.all(18),
-    decoration: BoxDecoration(
-      gradient: BusinessBrand.heroGradient,
-      borderRadius: BorderRadius.circular(24),
-    ),
-    child: LayoutBuilder(
-      builder: (context, c) {
-        final content = [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'إدارة دورات المدرسين',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 21,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                const SizedBox(height: 5),
-                Text(
-                  '$pending دورة بانتظار المراجعة',
-                  style: const TextStyle(color: Colors.white70),
-                ),
-              ],
-            ),
-          ),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: Colors.white,
-              foregroundColor: BusinessBrand.navy,
-            ),
-            onPressed: savingVisibility ? null : toggleVisibility,
-            icon: Icon(
-              sectionVisible
-                  ? Icons.visibility_off_rounded
-                  : Icons.visibility_rounded,
-            ),
-            label: Text(
-              sectionVisible ? 'إخفاء بطاقات الدورات' : 'إظهار بطاقات الدورات',
-            ),
-          ),
-        ];
-        if (c.maxWidth >= 650) return Row(children: content);
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [content.first, const SizedBox(height: 14), content.last],
-        );
-      },
-    ),
-  );
-
-  Widget _metric(String label, String value, IconData icon) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(12),
-      child: Row(
-        children: [
-          CircleAvatar(
-            backgroundColor: BusinessBrand.softBlue,
-            child: Icon(icon, color: BusinessBrand.navy),
-          ),
-          const SizedBox(width: 9),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  value,
-                  style: const TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-              ],
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
 
   Widget _filters() => Card(
     child: Padding(
@@ -449,13 +346,13 @@ class _AdminTeacherCoursesScreenState extends State<AdminTeacherCoursesScreen> {
                   height: 82,
                   clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(
-                    color: BusinessBrand.softBlue,
-                    borderRadius: BorderRadius.circular(14),
+                    color: ContentIdentity.of(ContentSection.courses).soft,
+                    borderRadius: BorderRadius.circular(16),
                   ),
                   child: cover.isEmpty
-                      ? const Icon(
-                          Icons.school_rounded,
-                          color: BusinessBrand.navy,
+                      ? Icon(
+                          Icons.video_library_rounded,
+                          color: ContentIdentity.of(ContentSection.courses).accent,
                           size: 32,
                         )
                       : Image.network(
