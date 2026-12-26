@@ -159,6 +159,8 @@ void main() {
       const Expanded(child: SizedBox()),
     ]))));
     await settle(tester);
+    await tester.tap(find.text('المتجر والمحتوى').first);
+    await settle(tester);
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('shots/sidebar.png'));
   });
 
