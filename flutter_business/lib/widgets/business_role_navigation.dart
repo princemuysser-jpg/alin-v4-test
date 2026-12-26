@@ -18,6 +18,7 @@ import '../screens/admin_teacher_courses_screen.dart';
 import '../screens/admin_tools_screen.dart';
 import '../screens/business_notifications_screen.dart';
 import '../screens/business_party_finance_screen.dart';
+import '../screens/teacher_courses_screen.dart';
 import '../screens/teacher_profile_screen.dart';
 import '../screens/teacher_publishing_screen.dart';
 import '../screens/printer_settings_screen.dart';
@@ -523,6 +524,14 @@ class _BusinessRoleNavigationDrawerState
             repository: repository,
             account: account,
           ),
+        ),
+        _routeTile(
+          context,
+          icon: Icons.video_library_rounded,
+          title: 'دوراتي',
+          subtitle: 'أضف دورة حضورية أو أونلاين وتطلع للطلاب',
+          section: ContentSection.courses,
+          page: TeacherCoursesScreen(repository: repository, account: account),
         ),
         _routeTile(
           context,

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/alin_config.dart';
 import '../models/catalog.dart';
+import '../models/teacher_course.dart';
 
 class AlinRepository {
   final SupabaseClient client;
@@ -55,6 +56,36 @@ class AlinRepository {
     } catch (error) {
       throw Exception(_arabicRpcMessage(error));
     }
+  }
+
+  /// Published teacher courses, or nothing when the admin hid the section.
+  Future<List<TeacherCourse>> loadCourses() async {
+    try {
+      final settings = await client
+          .from('teacher_courses_settings')
+          .select('section_visible')
+          .eq('id', 'main')
+          .limit(1)
+          .timeout(const Duration(seconds: 12));
+      if (settings.isNotEmpty && settings.first['section_visible'] == false) {
+        return const [];
+      }
+    } catch (_) {
+      // No settings row (or an old database): show the published courses.
+    }
+    final raw = await client
+        .from('teacher_courses')
+        .select(
+          'id,title,teacher_name,teacher_avatar_path,subject,grade,start_date,schedule_text,mode,location,price,seats,contact_phone,details,cover_image_path',
+        )
+        .eq('status', 'published')
+        .order('start_date', ascending: true)
+        .limit(60)
+        .timeout(const Duration(seconds: 15));
+    return raw
+        .map((e) => TeacherCourse.fromMap(Map<String, dynamic>.from(e)))
+        .where((c) => c.id.isNotEmpty && c.title.isNotEmpty)
+        .toList();
   }
 
   Future<BootstrapData> loadBootstrap({bool includeReviews = true}) async {

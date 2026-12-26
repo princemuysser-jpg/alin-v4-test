@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/business_repository.dart';
 import '../widgets/business_brand.dart';
 import '../widgets/content_identity.dart';
+import '../widgets/course_form.dart';
 
 class AdminTeacherCoursesScreen extends StatefulWidget {
   final BusinessRepository repository;
@@ -22,6 +23,7 @@ class _AdminTeacherCoursesScreenState extends State<AdminTeacherCoursesScreen> {
   String filter = 'all';
   String search = '';
   List<Map<String, dynamic>> courses = [];
+  List<Map<String, dynamic>> teachers = [];
 
   @override
   void initState() {
@@ -46,6 +48,12 @@ class _AdminTeacherCoursesScreenState extends State<AdminTeacherCoursesScreen> {
             .select()
             .eq('id', 'main')
             .limit(1),
+        client
+            .from('accounts')
+            .select('id,name,phone,status,deleted_at')
+            .eq('role', 'teacher')
+            .isFilter('deleted_at', null)
+            .order('name'),
       ]);
       if (!mounted) return;
       final rows = (values[0] as List)
@@ -54,6 +62,10 @@ class _AdminTeacherCoursesScreenState extends State<AdminTeacherCoursesScreen> {
           .toList();
       final settings = (values[1] as List).whereType<Map>().toList();
       setState(() {
+        teachers = (values[2] as List)
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
         courses = rows;
         sectionVisible =
             settings.isEmpty || settings.first['section_visible'] != false;
@@ -123,6 +135,35 @@ class _AdminTeacherCoursesScreenState extends State<AdminTeacherCoursesScreen> {
           .eq('id', id);
       await load();
       if (mounted) _toast(success);
+    } catch (e) {
+      if (mounted) _toast('$e'.replaceFirst('Exception: ', ''));
+    }
+  }
+
+  /// Admin adds a course for a teacher (published right away) or edits one.
+  Future<void> editCourse([Map<String, dynamic>? course]) async {
+    final values = await showCourseForm(
+      context,
+      client: widget.repository.client,
+      existing: course,
+      teachers: teachers,
+    );
+    if (values == null || !mounted) return;
+    try {
+      final table = widget.repository.client.from('teacher_courses');
+      if (course == null) {
+        final now = DateTime.now().toUtc().toIso8601String();
+        await table.insert({
+          ...values,
+          'status': 'published',
+          'approved_at': now,
+          'published_at': now,
+        });
+      } else {
+        await table.update(values).eq('id', '${course['id']}');
+      }
+      await load();
+      _toast(course == null ? 'تمت إضافة الدورة ونشرها' : 'تم حفظ التعديل');
     } catch (e) {
       if (mounted) _toast('$e'.replaceFirst('Exception: ', ''));
     }
@@ -253,6 +294,8 @@ class _AdminTeacherCoursesScreenState extends State<AdminTeacherCoursesScreen> {
                 children: [
                   ContentHero(
                     section: ContentSection.courses,
+                    actionLabel: 'إضافة دورة',
+                    onAction: () => editCourse(),
                     stats: [
                       ContentStat('الكل', '${courses.length}',
                           onTap: () => setState(() => filter = 'all')),
@@ -263,6 +306,26 @@ class _AdminTeacherCoursesScreenState extends State<AdminTeacherCoursesScreen> {
                       ContentStat('مخفية', '$hidden',
                           onTap: () => setState(() => filter = 'hidden')),
                     ],
+                  ),
+                  const SizedBox(height: 10),
+                  Card(
+                    child: SwitchListTile(
+                      value: sectionVisible,
+                      onChanged: savingVisibility ? null : (_) => toggleVisibility(),
+                      secondary: Icon(
+                        sectionVisible ? Icons.storefront_rounded : Icons.visibility_off_rounded,
+                        color: id.accent,
+                      ),
+                      title: const Text(
+                        'قسم الدورات بالمتجر',
+                        style: TextStyle(fontWeight: FontWeight.w900),
+                      ),
+                      subtitle: Text(
+                        sectionVisible
+                            ? 'ظاهر للطلاب، الدورات المنشورة تطلع بواجهة المتجر'
+                            : 'مخفي عن الطلاب حتى لو اكو دورات منشورة',
+                      ),
+                    ),
                   ),
                   const SizedBox(height: 12),
                   _filters(),
@@ -430,6 +493,11 @@ class _AdminTeacherCoursesScreenState extends State<AdminTeacherCoursesScreen> {
                     icon: const Icon(Icons.visibility_rounded),
                     label: const Text('إظهار'),
                   ),
+                OutlinedButton.icon(
+                  onPressed: () => editCourse(row),
+                  icon: const Icon(Icons.edit_rounded),
+                  label: const Text('تعديل'),
+                ),
                 OutlinedButton.icon(
                   onPressed: () => reject(row),
                   icon: const Icon(Icons.block_rounded),
