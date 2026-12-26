@@ -1,0 +1,501 @@
+import 'package:flutter/material.dart';
+
+/// Visual identity of the "store & content" pages.
+///
+/// Every section keeps the ALIN family look (deep gradient hero, glass
+/// tiles, rounded cards) but owns one colour and one symbol, so the admin
+/// knows at a glance where they are: products are orange, categories cyan,
+/// banners violet, booklets royal blue, books green, the overview ALIN blue.
+enum ContentSection { overview, products, categories, banners, booklets, books }
+
+class ContentIdentity {
+  final String title;
+  final String tagline;
+  final IconData icon;
+  final Color deep;
+  final Color accent;
+  final Color soft;
+
+  const ContentIdentity({
+    required this.title,
+    required this.tagline,
+    required this.icon,
+    required this.deep,
+    required this.accent,
+    required this.soft,
+  });
+
+  static const alinBlue = Color(0xFF00369A);
+  static const alinCyan = Color(0xFF01B4CB);
+  static const alinOrange = Color(0xFFF8AB2B);
+
+  static ContentIdentity of(ContentSection section) => switch (section) {
+    ContentSection.overview => const ContentIdentity(
+      title: 'نظرة المحتوى',
+      tagline: 'كل محتوى المتجر وشنو يحتاج انتباهك',
+      icon: Icons.space_dashboard_rounded,
+      deep: Color(0xFF001E5C),
+      accent: alinBlue,
+      soft: Color(0xFFE6EEFB),
+    ),
+    ContentSection.products => const ContentIdentity(
+      title: 'المنتجات',
+      tagline: 'القرطاسية والهدايا، الأسعار والمخزون',
+      icon: Icons.shopping_bag_rounded,
+      deep: Color(0xFF8A3F00),
+      accent: Color(0xFFE67E00),
+      soft: Color(0xFFFFF1DF),
+    ),
+    ContentSection.categories => const ContentIdentity(
+      title: 'أقسام المتجر',
+      tagline: 'الأقسام والشعب وترتيب ظهورها للطالب',
+      icon: Icons.category_rounded,
+      deep: Color(0xFF00525F),
+      accent: Color(0xFF0497AC),
+      soft: Color(0xFFDDF6F9),
+    ),
+    ContentSection.banners => const ContentIdentity(
+      title: 'الإعلانات والبنرات',
+      tagline: 'واجهة المتجر وترتيب الإعلانات',
+      icon: Icons.campaign_rounded,
+      deep: Color(0xFF3B1683),
+      accent: Color(0xFF7C4DDB),
+      soft: Color(0xFFF0E9FF),
+    ),
+    ContentSection.booklets => const ContentIdentity(
+      title: 'إدارة الملازم',
+      tagline: 'ملازم الأساتذة، النشر والمراجعة والأسعار',
+      icon: Icons.auto_stories_rounded,
+      deep: Color(0xFF0A2463),
+      accent: Color(0xFF2257D6),
+      soft: Color(0xFFE5EDFF),
+    ),
+    ContentSection.books => const ContentIdentity(
+      title: 'إدارة الكتب',
+      tagline: 'الكتب والمخزون وحسابات المطابع',
+      icon: Icons.menu_book_rounded,
+      deep: Color(0xFF0A4D3C),
+      accent: Color(0xFF0E9F6E),
+      soft: Color(0xFFDDF5EC),
+    ),
+  };
+
+  LinearGradient get gradient => LinearGradient(
+    begin: AlignmentDirectional.topStart,
+    end: AlignmentDirectional.bottomEnd,
+    colors: [deep, accent],
+  );
+
+  /// Restyles a page for its section: app bar, tabs, buttons, chips, FAB.
+  ThemeData theme(ThemeData base) => base.copyWith(
+    appBarTheme: base.appBarTheme.copyWith(
+      backgroundColor: deep,
+      foregroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+    ),
+    tabBarTheme: base.tabBarTheme.copyWith(
+      labelColor: Colors.white,
+      unselectedLabelColor: Colors.white.withValues(alpha: .72),
+      indicatorSize: TabBarIndicatorSize.tab,
+      dividerColor: Colors.transparent,
+      indicator: BoxDecoration(
+        color: Colors.white.withValues(alpha: .16),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.white.withValues(alpha: .28)),
+      ),
+      labelStyle: const TextStyle(fontWeight: FontWeight.w800),
+    ),
+    floatingActionButtonTheme: base.floatingActionButtonTheme.copyWith(
+      backgroundColor: accent,
+      foregroundColor: Colors.white,
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: (base.filledButtonTheme.style ?? const ButtonStyle()).copyWith(
+        backgroundColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.disabled)
+              ? accent.withValues(alpha: .35)
+              : accent,
+        ),
+      ),
+    ),
+    chipTheme: base.chipTheme.copyWith(
+      backgroundColor: Colors.white,
+      selectedColor: soft,
+      side: BorderSide(color: accent.withValues(alpha: .22)),
+      checkmarkColor: deep,
+    ),
+    progressIndicatorTheme: base.progressIndicatorTheme.copyWith(
+      color: accent,
+    ),
+  );
+}
+
+/// One headline number in the hero.
+class ContentStat {
+  final String label;
+  final String value;
+  final IconData? icon;
+  final VoidCallback? onTap;
+
+  const ContentStat(this.label, this.value, {this.icon, this.onTap});
+}
+
+/// Big section header: gradient, symbol, short promise, live numbers and
+/// the main action. Used at the top of every store & content page.
+class ContentHero extends StatelessWidget {
+  final ContentSection section;
+  final String? title;
+  final String? tagline;
+  final List<ContentStat> stats;
+  final String? actionLabel;
+  final IconData actionIcon;
+  final VoidCallback? onAction;
+
+  const ContentHero({
+    super.key,
+    required this.section,
+    this.title,
+    this.tagline,
+    this.stats = const [],
+    this.actionLabel,
+    this.actionIcon = Icons.add_rounded,
+    this.onAction,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final id = ContentIdentity.of(section);
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        gradient: id.gradient,
+        borderRadius: BorderRadius.circular(26),
+        boxShadow: [
+          BoxShadow(
+            color: id.deep.withValues(alpha: .28),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: Stack(
+        children: [
+          // Decorative shapes: a faint giant symbol and two soft rings.
+          PositionedDirectional(
+            end: -28,
+            bottom: -34,
+            child: Transform.rotate(
+              angle: -.18,
+              child: Icon(
+                id.icon,
+                size: 170,
+                color: Colors.white.withValues(alpha: .08),
+              ),
+            ),
+          ),
+          PositionedDirectional(
+            start: -40,
+            top: -46,
+            child: _ring(130, .10),
+          ),
+          PositionedDirectional(
+            end: 70,
+            top: -24,
+            child: _ring(60, .12),
+          ),
+          PositionedDirectional(
+            start: 18,
+            bottom: 0,
+            child: Container(
+              width: 46,
+              height: 5,
+              decoration: BoxDecoration(
+                color: ContentIdentity.alinOrange,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(5),
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 54,
+                      height: 54,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: .15),
+                        borderRadius: BorderRadius.circular(17),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: .30),
+                        ),
+                      ),
+                      child: Icon(id.icon, color: Colors.white, size: 28),
+                    ),
+                    const SizedBox(width: 13),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title ?? id.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 21,
+                              fontWeight: FontWeight.w900,
+                              height: 1.25,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            tagline ?? id.tagline,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: .82),
+                              fontSize: 13,
+                              height: 1.4,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                if (stats.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      for (var i = 0; i < stats.length; i++) ...[
+                        if (i > 0) const SizedBox(width: 8),
+                        Expanded(child: _statTile(stats[i])),
+                      ],
+                    ],
+                  ),
+                ],
+                if (actionLabel != null && onAction != null) ...[
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    height: 48,
+                    child: FilledButton.icon(
+                      onPressed: onAction,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: id.deep,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(15),
+                        ),
+                      ),
+                      icon: Icon(actionIcon, size: 20),
+                      label: Text(
+                        actionLabel!,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w900,
+                          fontSize: 15,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _ring(double size, double alpha) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      border: Border.all(color: Colors.white.withValues(alpha: alpha), width: 14),
+    ),
+  );
+
+  Widget _statTile(ContentStat s) {
+    final tile = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: .13),
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: Colors.white.withValues(alpha: .20)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(
+              s.value,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 20,
+                fontWeight: FontWeight.w900,
+                height: 1.1,
+              ),
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            s.label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: .80),
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+    if (s.onTap == null) return tile;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(15),
+        onTap: s.onTap,
+        child: tile,
+      ),
+    );
+  }
+}
+
+/// Status label with one shared colour language across content pages.
+class ContentStatusPill extends StatelessWidget {
+  final String status;
+  final String? label;
+
+  const ContentStatusPill(this.status, {super.key, this.label});
+
+  static (String, Color) styleOf(String status) => switch (status) {
+    'published' || 'active' => ('منشور', const Color(0xFF0E8A5F)),
+    'review' || 'pending' => ('للمراجعة', const Color(0xFF2257D6)),
+    'draft' => ('مسودة', const Color(0xFFB45F07)),
+    'archived' => ('مؤرشف', const Color(0xFF475467)),
+    'rejected' => ('مرفوض', const Color(0xFFC43D45)),
+    _ => ('مخفي', const Color(0xFF7A869A)),
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final (text, color) = styleOf(status);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: .10),
+        borderRadius: BorderRadius.circular(99),
+        border: Border.all(color: color.withValues(alpha: .28)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 5),
+          Text(
+            label ?? text,
+            style: TextStyle(
+              color: color,
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Coloured shortcut to a content section (used on the overview).
+class ContentShortcut extends StatelessWidget {
+  final ContentSection section;
+  final String label;
+  final String? hint;
+  final VoidCallback onTap;
+
+  const ContentShortcut({
+    super.key,
+    required this.section,
+    required this.label,
+    required this.onTap,
+    this.hint,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final id = ContentIdentity.of(section);
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: id.accent.withValues(alpha: .22)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  gradient: id.gradient,
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Icon(id.icon, color: Colors.white, size: 22),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: id.deep,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 14,
+                      ),
+                    ),
+                    if (hint != null)
+                      Text(
+                        hint!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Color(0xFF667085),
+                          fontSize: 11.5,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.chevron_left_rounded,
+                color: id.accent.withValues(alpha: .7),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

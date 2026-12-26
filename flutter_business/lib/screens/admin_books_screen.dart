@@ -1,4 +1,5 @@
 import 'package:file_picker/file_picker.dart';
+import '../widgets/content_identity.dart';
 import '../widgets/delivery_time_field.dart';
 import '../widgets/revenue_split_editor.dart';
 import '../core/business_format.dart';
@@ -600,7 +601,8 @@ class _AdminBooksScreenState extends State<AdminBooksScreen> {
       (sum, e) => sum + n(e['pending_amount']),
     );
 
-    return Scaffold(
+    final id = ContentIdentity.of(ContentSection.books);
+    return Theme(data: id.theme(Theme.of(context)), child: Scaffold(
       appBar: AppBar(
         title: const Text('إدارة الكتب'),
         actions: [
@@ -627,25 +629,16 @@ class _AdminBooksScreenState extends State<AdminBooksScreen> {
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
                     children: [
-                      LayoutBuilder(
-                        builder: (context, c) {
-                          final count = c.maxWidth >= 900 ? 4 : 2;
-                          return GridView.count(
-                            crossAxisCount: count,
-                            crossAxisSpacing: 10,
-                            mainAxisSpacing: 10,
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            childAspectRatio: c.maxWidth >= 900 ? 2.25 : 1.5,
-                            children: [
-                              _metric('كل الكتب', '${books.length}', Icons.menu_book_rounded),
-                              _metric('منشورة', '$published', Icons.public_rounded),
-                              _metric('إجمالي المخزون', '${totalStock.round()}', Icons.inventory_2_rounded),
-                              _metric('مستحق المطابع', money(pending), Icons.account_balance_wallet_rounded),
-                            ],
-                          );
-                        },
+                      ContentHero(
+                        section: ContentSection.books,
+                        stats: [
+                          ContentStat('كل الكتب', '${books.length}'),
+                          ContentStat('منشورة', '$published'),
+                          ContentStat('المخزون', '${totalStock.round()}'),
+                        ],
                       ),
+                      const SizedBox(height: 10),
+                      _metric('مستحق المطابع', money(pending), Icons.account_balance_wallet_rounded),
                       const SizedBox(height: 12),
                       TextField(
                         onChanged: (value) => setState(() => search = value),
@@ -682,7 +675,7 @@ class _AdminBooksScreenState extends State<AdminBooksScreen> {
                     ],
                   ),
                 ),
-    );
+    ));
   }
 
   Widget _metric(String label, String value, IconData icon) => Card(
@@ -691,8 +684,8 @@ class _AdminBooksScreenState extends State<AdminBooksScreen> {
           child: Row(
             children: [
               CircleAvatar(
-                backgroundColor: BusinessBrand.softBlue,
-                child: Icon(icon, color: BusinessBrand.navy),
+                backgroundColor: ContentIdentity.of(ContentSection.books).soft,
+                child: Icon(icon, color: ContentIdentity.of(ContentSection.books).accent),
               ),
               const SizedBox(width: 9),
               Expanded(

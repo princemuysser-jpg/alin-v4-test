@@ -86,14 +86,16 @@ http.Client mock() => MockClient((request) async {
 
 Future<void> loadFonts() async {
   final dir = Platform.environment['SHOT_FONT_DIR'] ?? '/tmp/fonts';
-  final loader = FontLoader('Roboto');
-  for (final f in ['Cairo-Regular.ttf', 'Cairo-Bold.ttf', 'Cairo-Black.ttf']) {
-    final file = File('$dir/$f');
-    if (file.existsSync()) {
-      loader.addFont(Future.value(ByteData.sublistView(file.readAsBytesSync())));
+  for (final family in ['Roboto', 'FlutterTest', 'Ahem']) {
+    final loader = FontLoader(family);
+    for (final f in ['Cairo-Regular.ttf']) {
+      final file = File('$dir/$f');
+      if (file.existsSync()) {
+        loader.addFont(Future.value(ByteData.sublistView(file.readAsBytesSync())));
+      }
     }
+    await loader.load();
   }
-  await loader.load();
   final root = Platform.environment['FLUTTER_ROOT'] ?? '';
   final icons = File('$root/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
   if (icons.existsSync()) {
@@ -132,16 +134,6 @@ void main() {
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('shots/$name.png'));
   }
 
-  test('debug client', () async {
-    try {
-      final r = await repo.client.from('products').select();
-      // ignore: avoid_print
-      print('DEBUG OK ${r.length}');
-    } catch (e, st) {
-      // ignore: avoid_print
-      print('DEBUG ERR $e\n$st');
-    }
-  });
   testWidgets('products', (t) => shoot(t, 'products', AdminStoreManagementScreen(repository: repo, initialTab: StoreManagementTab.products)));
   testWidgets('categories', (t) => shoot(t, 'categories', AdminStoreManagementScreen(repository: repo, initialTab: StoreManagementTab.categories)));
   testWidgets('banners', (t) => shoot(t, 'banners', AdminStoreManagementScreen(repository: repo, initialTab: StoreManagementTab.banners)));

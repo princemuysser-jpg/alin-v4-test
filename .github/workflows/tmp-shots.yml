@@ -17,6 +17,8 @@ jobs:
       - working-directory: flutter_business
         run: |
           flutter pub get
+          flutter analyze lib --no-fatal-warnings --no-fatal-infos 2>&1 | grep -E "error •|content_identity|admin_store_management|admin_booklets|admin_books|admin_store_view" || echo "ANALYZE CLEAN FOR TOUCHED FILES"
+          flutter test test/admin_money_test.dart test/admin_party_statement_test.dart 2>&1 | grep -E "❌|passed|failed|Expected|Actual" | head -30 || true
           flutter test --update-goldens test/content_shots_test.dart 2>&1 | tail -60 || true
           ls -la test/shots
           sudo apt-get install -y -qq imagemagick >/dev/null 2>&1 || true
