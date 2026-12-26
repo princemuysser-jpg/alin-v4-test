@@ -132,6 +132,16 @@ void main() {
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('shots/$name.png'));
   }
 
+  test('debug client', () async {
+    try {
+      final r = await repo.client.from('products').select();
+      // ignore: avoid_print
+      print('DEBUG OK ${r.length}');
+    } catch (e, st) {
+      // ignore: avoid_print
+      print('DEBUG ERR $e\n$st');
+    }
+  });
   testWidgets('products', (t) => shoot(t, 'products', AdminStoreManagementScreen(repository: repo, initialTab: StoreManagementTab.products)));
   testWidgets('categories', (t) => shoot(t, 'categories', AdminStoreManagementScreen(repository: repo, initialTab: StoreManagementTab.categories)));
   testWidgets('banners', (t) => shoot(t, 'banners', AdminStoreManagementScreen(repository: repo, initialTab: StoreManagementTab.banners)));

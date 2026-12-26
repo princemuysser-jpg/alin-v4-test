@@ -12,10 +12,7 @@ jobs:
       - name: Fonts
         run: |
           mkdir -p /tmp/fonts
-          for w in 400:Regular 700:Bold 900:Black; do
-            url=$(curl -s "https://fonts.googleapis.com/css2?family=Cairo:wght@${w%%:*}" | grep -o 'https://[^)]*\.ttf' | head -1)
-            curl -sL "$url" -o /tmp/fonts/Cairo-${w##*:}.ttf
-          done
+          curl -sL "https://github.com/google/fonts/raw/main/ofl/cairo/Cairo%5Bslnt,wght%5D.ttf" -o /tmp/fonts/Cairo-Regular.ttf
           ls -la /tmp/fonts
       - working-directory: flutter_business
         run: |
@@ -23,4 +20,4 @@ jobs:
           flutter test --update-goldens test/content_shots_test.dart 2>&1 | tail -60 || true
           ls -la test/shots
           sudo apt-get install -y -qq imagemagick >/dev/null 2>&1 || true
-          for f in test/shots/*.png; do convert "$f" -resize 50% -quality 80 "/tmp/$(basename "$f" .png).jpg"; echo "@@IMG $(basename "$f" .png)"; base64 -w0 "/tmp/$(basename "$f" .png).jpg"; echo; done
+          for f in test/shots/*.png; do n=$(basename "$f" .png); convert "$f" -resize 50% -quality 80 "/tmp/$n.jpg"; echo "@@IMG $n"; base64 -w 20000 "/tmp/$n.jpg"; echo "@@END"; done
