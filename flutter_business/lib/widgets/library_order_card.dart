@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/business_format.dart';
 import '../core/library_flow.dart';
+import '../core/library_tools.dart';
 import 'admin_ui.dart';
 import 'business_brand.dart';
 
@@ -18,6 +19,15 @@ class LibraryOrderCard extends StatelessWidget {
   final VoidCallback onPreview;
   final VoidCallback onCall;
 
+  /// Opens a ready message to the student; shown for ready pickup orders.
+  final VoidCallback? onNotify;
+
+  /// Prints the pickup receipt.
+  final VoidCallback? onReceipt;
+
+  /// Today, for how long a ready order has waited. Defaults to now.
+  final DateTime? now;
+
   const LibraryOrderCard({
     super.key,
     required this.order,
@@ -30,6 +40,9 @@ class LibraryOrderCard extends StatelessWidget {
     required this.onNote,
     required this.onPreview,
     required this.onCall,
+    this.onNotify,
+    this.onReceipt,
+    this.now,
   });
 
   static String _text(dynamic v) {
@@ -66,6 +79,11 @@ class LibraryOrderCard extends StatelessWidget {
     final studentNote = _text(order['notes']);
     final ownNote = _text(order['library_note']);
     final reason = _text(order['cancellation_reason']);
+    final waited = LibraryTools.waitingDays(order, now ?? DateTime.now());
+    final canNotify = onNotify != null && status == 'ready' && !delivery &&
+        phone.isNotEmpty;
+    final canReceipt = onReceipt != null && !delivery &&
+        (status == 'ready' || done);
 
     final String collectLabel;
     if (delivery) {
@@ -93,6 +111,10 @@ class LibraryOrderCard extends StatelessWidget {
                   flex: 3,
                   child: AdminUi.pill(LibraryFlow.label(order), color),
                 ),
+                if (waited != null && waited >= 2) ...[
+                  const SizedBox(width: 6),
+                  AdminUi.pill(waited == 2 ? 'من يومين' : 'من $waited أيام', BusinessBrand.danger),
+                ],
                 const Spacer(),
                 Flexible(
                   flex: 2,
@@ -235,6 +257,43 @@ class LibraryOrderCard extends StatelessWidget {
                       ),
               ),
             ],
+            if (canNotify) ...[
+              const SizedBox(height: 8),
+              Row(children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: busy ? null : onNotify,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFF128C4A),
+                      side: const BorderSide(color: Color(0xFF7FD3A3)),
+                      minimumSize: const Size.fromHeight(42),
+                    ),
+                    icon: const Icon(Icons.chat_rounded, size: 19),
+                    label: const Text('بلّغ الطالب', maxLines: 1),
+                  ),
+                ),
+                if (canReceipt) ...[
+                  const SizedBox(width: 8),
+                  OutlinedButton.icon(
+                    onPressed: busy ? null : onReceipt,
+                    style: OutlinedButton.styleFrom(minimumSize: const Size(0, 42)),
+                    icon: const Icon(Icons.receipt_long_rounded, size: 18),
+                    label: const Text('الوصل', maxLines: 1),
+                  ),
+                ],
+              ]),
+            ],
+            if (closed && canReceipt) ...[
+              const SizedBox(height: 4),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  onPressed: busy ? null : onReceipt,
+                  icon: const Icon(Icons.receipt_long_rounded, size: 18),
+                  label: const Text('طباعة الوصل', maxLines: 1),
+                ),
+              ),
+            ],
             if (!closed) ...[
               const SizedBox(height: 4),
               Row(
@@ -245,6 +304,14 @@ class LibraryOrderCard extends StatelessWidget {
                         onPressed: busy ? null : onPreview,
                         icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
                         label: const Text('معاينة وطباعة', maxLines: 1),
+                      ),
+                    ),
+                  if (canReceipt && !canNotify)
+                    Expanded(
+                      child: TextButton.icon(
+                        onPressed: busy ? null : onReceipt,
+                        icon: const Icon(Icons.receipt_long_rounded, size: 18),
+                        label: const Text('الوصل', maxLines: 1),
                       ),
                     ),
                   Expanded(
