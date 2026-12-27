@@ -1112,22 +1112,22 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 'الكل',
                 'all',
                 completed.length,
-                const Color(0xFF143B68),
-                '🧾',
+                const Color(0xFF1E2370),
+                Icons.receipt_long_rounded,
               ),
               _receiptFilterChip(
                 'توصيل مندوب',
                 'delivery',
                 deliveryCount,
                 const Color(0xFF0088FF),
-                '🚚',
+                Icons.local_shipping_rounded,
               ),
               _receiptFilterChip(
                 'استلام مكتبة',
                 'pickup',
                 pickupCount,
                 const Color(0xFF16A34A),
-                '🏪',
+                Icons.storefront_rounded,
               ),
             ],
           ),
@@ -1177,15 +1177,18 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     String value,
     int count,
     Color accent,
-    String emoji,
+    IconData icon,
   ) {
     final selected = receiptFilter == value;
     return Padding(
       padding: const EdgeInsetsDirectional.only(end: 8),
       child: ChoiceChip(
         selected: selected,
+        showCheckmark: false,
+        avatar: Icon(icon, size: 18, color: selected ? Colors.white : accent),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
         onSelected: (_) => setState(() => receiptFilter = value),
-        label: Text('$emoji $label  $count'),
+        label: Text('$label  $count', maxLines: 1, softWrap: false),
         labelStyle: TextStyle(
           color: selected ? Colors.white : accent,
           fontWeight: FontWeight.w900,

@@ -229,7 +229,7 @@ class ContentIdentity {
     ContentSection.receipts => const ContentIdentity(
       title: 'الوصولات',
       tagline: 'وصولات الطلبات المكتملة',
-      icon: Icons.receipt_rounded,
+      icon: Icons.receipt_long_rounded,
       deep: Color(0xFF1E2370),
       accent: Color(0xFF4F5BD5),
       soft: Color(0xFFE9EBFF),
