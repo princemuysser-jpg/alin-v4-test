@@ -20,3 +20,12 @@ Future<bool> disableWebPush(String jwt,String key,String baseUrl) async =>
 external JSString _status();
 
 String webPushPermissionStatus() => _status().toDart;
+
+@JS('AlinBusinessPush.chime')
+external void _chime();
+
+void playOrderChime() {
+  try {
+    _chime();
+  } catch (_) {}
+}

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/services.dart';
+import '../core/business_order_chime.dart';
 import '../core/business_format.dart';
 import '../core/courier_flow.dart';
 import '../core/courier_navigation.dart';
@@ -78,6 +79,7 @@ class _CourierDashboardScreenState extends State<CourierDashboardScreen> {
     _notificationRefreshBusy = true;
     try {
       final unread = await widget.repository.businessNotificationUnreadCount();
+      BusinessOrderChime.unread(unread);
       if (mounted && unread != unreadNotifications) {
         setState(() => unreadNotifications = unread);
         await load();
@@ -183,6 +185,7 @@ class _CourierDashboardScreenState extends State<CourierDashboardScreen> {
       var unread = unreadNotifications;
       try {
         unread = await widget.repository.businessNotificationUnreadCount();
+        BusinessOrderChime.unread(unread);
       } catch (_) {
         // Notifications must not block the courier dashboard.
       }

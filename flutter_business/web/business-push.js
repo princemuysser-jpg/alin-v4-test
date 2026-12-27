@@ -77,23 +77,36 @@
     }catch(_){}
   }
   document.addEventListener('pointerdown',unlockTone,{passive:true});
+  document.addEventListener('keydown',unlockTone);
+  document.addEventListener('touchstart',unlockTone,{passive:true});
+  let lastTone=0;
+  // A clear two-note "ding-dong", played twice, when a new order arrives while
+  // the dashboard is on screen. Closed dashboards rely on the phone's own
+  // notification sound.
   function playTone(){
-    if(document.visibilityState!=='visible'||!document.hasFocus())return;
-    if(!audioContext||audioContext.state!=='running')return;
-    const notes=[659.25,830.61,1046.50];
-    const start=audioContext.currentTime+.01;
-    notes.forEach((hz,i)=>{
-      const t=start+i*.14;
+    if(document.visibilityState!=='visible')return;
+    const now=Date.now();
+    if(now-lastTone<4000)return;
+    lastTone=now;
+    try{if(navigator.vibrate)navigator.vibrate([250,120,250]);}catch(_){}
+    if(!audioContext)unlockTone();
+    if(!audioContext)return;
+    if(audioContext.state==='suspended'){try{void audioContext.resume();}catch(_){}}
+    if(audioContext.state!=='running')return;
+    const notes=[[987.77,0],[783.99,.22],[987.77,.62],[783.99,.84]];
+    const start=audioContext.currentTime+.02;
+    notes.forEach(([hz,offset])=>{
+      const t=start+offset;
       const oscillator=audioContext.createOscillator();
       const gain=audioContext.createGain();
-      oscillator.type='sine';
+      oscillator.type='triangle';
       oscillator.frequency.value=hz;
       gain.gain.setValueAtTime(.0001,t);
-      gain.gain.exponentialRampToValueAtTime(.11,t+.012);
-      gain.gain.exponentialRampToValueAtTime(.0001,t+.26);
+      gain.gain.exponentialRampToValueAtTime(.42,t+.015);
+      gain.gain.exponentialRampToValueAtTime(.0001,t+.38);
       oscillator.connect(gain).connect(audioContext.destination);
       oscillator.start(t);
-      oscillator.stop(t+.28);
+      oscillator.stop(t+.4);
     });
   }
   if('serviceWorker' in navigator){
@@ -114,5 +127,5 @@
   if(document.visibilityState==='visible')void clearBadge();
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void clearBadge();});
   window.addEventListener('focus',()=>void clearBadge());
-  window.AlinBusinessPush=Object.freeze({enable,sync,disable,supported,status});
+  window.AlinBusinessPush=Object.freeze({enable,sync,disable,supported,status,chime:playTone});
 })();

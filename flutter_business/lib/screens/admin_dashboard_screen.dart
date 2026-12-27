@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../core/business_order_chime.dart';
 import '../data/business_repository.dart';
 import '../core/business_dashboard_insights.dart';
 import '../core/business_format.dart';
@@ -187,6 +188,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     _notificationBusy = true;
     try {
       final value = await widget.repository.businessNotificationUnreadCount();
+      BusinessOrderChime.unread(value);
       if (!mounted) return;
       setState(() => unreadNotifications = value);
     } catch (_) {

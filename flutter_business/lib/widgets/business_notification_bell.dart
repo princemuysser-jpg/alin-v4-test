@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../core/business_order_chime.dart';
 import '../core/business_notification_signal.dart';
 import '../data/business_notification_repository.dart';
 import '../data/business_repository.dart';
@@ -45,6 +46,7 @@ class _BusinessNotificationBellState extends State<BusinessNotificationBell> {
     _refreshBusy = true;
     try {
       final value = await widget.repository.businessNotificationUnreadCount();
+      BusinessOrderChime.unread(value);
       if (mounted && unread != value) setState(() => unread = value);
     } catch (_) {
       // Keep the bell visible during a temporary notification outage.
