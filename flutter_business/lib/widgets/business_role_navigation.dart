@@ -144,7 +144,7 @@ class _BusinessRoleNavigationDrawerState
 
   List<Widget> _adminMenu(BuildContext context) {
     return [
-      _adminSectionTile(context, 0, Icons.dashboard_rounded, 'الرئيسية'),
+      _adminSectionTile(context, 0, Icons.dashboard_rounded, 'الرئيسية', section: ContentSection.adminHome),
       const SizedBox(height: 8),
       _adminGroup(
         keyName: 'daily',
@@ -160,12 +160,14 @@ class _BusinessRoleNavigationDrawerState
             1,
             Icons.receipt_long_rounded,
             'إدارة الطلبات',
+            section: ContentSection.orders,
           ),
           _adminSectionTile(
             context,
             5,
             Icons.receipt_long_outlined,
             'الوصولات',
+            section: ContentSection.receipts,
           ),
         ],
       ),
@@ -178,13 +180,14 @@ class _BusinessRoleNavigationDrawerState
         title: 'الحسابات',
         subtitle: 'المدرسون والمكتبات والمندوبون والمطابع',
         children: [
-          _adminSectionTile(context, 2, Icons.groups_rounded, 'كل الحسابات'),
+          _adminSectionTile(context, 2, Icons.groups_rounded, 'كل الحسابات', section: ContentSection.accounts),
           _routeTile(
             context,
             icon: Icons.delivery_dining_rounded,
             title: 'مركز المندوبين',
             subtitle: 'الحالة والمناطق والطلبات',
             page: AdminCourierHubScreen(repository: repository),
+            section: ContentSection.couriers,
           ),
         ],
       ),
@@ -277,6 +280,7 @@ class _BusinessRoleNavigationDrawerState
             title: 'أسعار التوصيل',
             subtitle: 'سعر الطالب وأجرة المندوب',
             page: AdminDeliveryPricingScreen(repository: repository),
+            section: ContentSection.delivery,
           ),
           _routeTile(
             context,
@@ -284,6 +288,7 @@ class _BusinessRoleNavigationDrawerState
             title: 'العملاء والتحكم بالطلبات',
             subtitle: 'النشطون وإيقاف الطلبات مؤقتاً',
             page: AdminGrowthControlsScreen(repository: repository),
+            section: ContentSection.delivery,
           ),
         ],
       ),
@@ -331,6 +336,7 @@ class _BusinessRoleNavigationDrawerState
               repository: repository,
               canBackup: account.role == 'admin',
             ),
+            section: ContentSection.marketing,
           ),
           _routeTile(
             context,
@@ -341,6 +347,7 @@ class _BusinessRoleNavigationDrawerState
               repository: repository,
               initialTab: StoreManagementTab.banners,
             ),
+            section: ContentSection.marketing,
           ),
           _routeTile(
             context,
@@ -348,6 +355,7 @@ class _BusinessRoleNavigationDrawerState
             title: 'العروض والكوبونات',
             subtitle: 'أكواد الخصم والعروض',
             page: AdminCouponsScreen(repository: repository),
+            section: ContentSection.marketing,
           ),
         ],
       ),
@@ -366,6 +374,7 @@ class _BusinessRoleNavigationDrawerState
             title: 'التقارير والتحليلات',
             subtitle: 'اليومي والشهري والأداء',
             page: AdminReportsScreen(repository: repository),
+            section: ContentSection.reports,
           ),
         ],
       ),
@@ -387,6 +396,7 @@ class _BusinessRoleNavigationDrawerState
               repository: repository,
               canBackup: account.role == 'admin',
             ),
+            section: ContentSection.system,
           ),
           _routeTile(
             context,
@@ -394,6 +404,7 @@ class _BusinessRoleNavigationDrawerState
             title: 'الهوية البصرية',
             subtitle: 'الشعار والأيقونة والألوان',
             page: AdminBrandingScreen(repository: repository),
+            section: ContentSection.system,
           ),
           _routeTile(
             context,
@@ -401,6 +412,7 @@ class _BusinessRoleNavigationDrawerState
             title: 'إعدادات المنصة',
             subtitle: 'الطلبات والتوصيل والتواصل',
             page: AdminSettingsScreen(repository: repository),
+            section: ContentSection.system,
           ),
           if (account.role == 'admin')
             _routeTile(
@@ -409,6 +421,7 @@ class _BusinessRoleNavigationDrawerState
               title: 'النسخ الاحتياطي',
               subtitle: 'نسخ واستعادة الكتالوج والإعدادات',
               page: AdminBackupScreen(repository: repository),
+              section: ContentSection.system,
             ),
         ],
       ),
@@ -876,15 +889,15 @@ class AdminDesktopNavigationSidebar extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
                 children: [
-                  _sectionItem(Icons.dashboard_rounded, 'الرئيسية', 0),
+                  _sectionItem(Icons.dashboard_rounded, 'الرئيسية', 0, section: ContentSection.adminHome),
                   const SizedBox(height: 8),
                   _desktopGroup(
                     'الطلبات',
                     Icons.receipt_long_rounded,
                     const Color(0xFFFF7A00),
                     [
-                      _sectionItem(Icons.receipt_long_rounded, 'إدارة الطلبات', 1),
-                      _sectionItem(Icons.receipt_long_outlined, 'الوصولات', 5),
+                      _sectionItem(Icons.receipt_long_rounded, 'إدارة الطلبات', 1, section: ContentSection.orders),
+                      _sectionItem(Icons.receipt_long_outlined, 'الوصولات', 5, section: ContentSection.receipts),
                     ],
                   ),
                   _desktopGroup(
@@ -892,12 +905,13 @@ class AdminDesktopNavigationSidebar extends StatelessWidget {
                     Icons.groups_rounded,
                     const Color(0xFF7C3AED),
                     [
-                      _sectionItem(Icons.groups_rounded, 'كل الحسابات', 2),
+                      _sectionItem(Icons.groups_rounded, 'كل الحسابات', 2, section: ContentSection.accounts),
                       _routeItem(
                         context,
                         Icons.delivery_dining_rounded,
                         'مركز المندوبين',
                         AdminCourierHubScreen(repository: repository),
+                        section: ContentSection.couriers,
                       ),
                     ],
                   ),
@@ -975,12 +989,14 @@ class AdminDesktopNavigationSidebar extends StatelessWidget {
                         Icons.local_shipping_rounded,
                         'أسعار التوصيل',
                         AdminDeliveryPricingScreen(repository: repository),
+                        section: ContentSection.delivery,
                       ),
                       _routeItem(
                         context,
                         Icons.person_search_rounded,
                         'العملاء والتحكم بالطلبات',
                         AdminGrowthControlsScreen(repository: repository),
+                        section: ContentSection.delivery,
                       ),
                     ],
                   ),
@@ -1017,6 +1033,7 @@ class AdminDesktopNavigationSidebar extends StatelessWidget {
                           repository: repository,
                           canBackup: account.role == 'admin',
                         ),
+                        section: ContentSection.system,
                       ),
                       _routeItem(
                         context,
@@ -1026,12 +1043,14 @@ class AdminDesktopNavigationSidebar extends StatelessWidget {
                           repository: repository,
                           initialTab: StoreManagementTab.banners,
                         ),
+                        section: ContentSection.marketing,
                       ),
                       _routeItem(
                         context,
                         Icons.confirmation_number_rounded,
                         'العروض والكوبونات',
                         AdminCouponsScreen(repository: repository),
+                        section: ContentSection.marketing,
                       ),
                     ],
                   ),
@@ -1045,6 +1064,7 @@ class AdminDesktopNavigationSidebar extends StatelessWidget {
                         Icons.analytics_rounded,
                         'التقارير والتحليلات',
                         AdminReportsScreen(repository: repository),
+                        section: ContentSection.reports,
                       ),
                     ],
                   ),
@@ -1061,18 +1081,21 @@ class AdminDesktopNavigationSidebar extends StatelessWidget {
                           repository: repository,
                           canBackup: account.role == 'admin',
                         ),
+                        section: ContentSection.marketing,
                       ),
                       _routeItem(
                         context,
                         Icons.palette_rounded,
                         'الهوية البصرية',
                         AdminBrandingScreen(repository: repository),
+                        section: ContentSection.system,
                       ),
                       _routeItem(
                         context,
                         Icons.settings_rounded,
                         'إعدادات المنصة',
                         AdminSettingsScreen(repository: repository),
+                        section: ContentSection.system,
                       ),
                       if (account.role == 'admin')
                         _routeItem(
@@ -1080,6 +1103,7 @@ class AdminDesktopNavigationSidebar extends StatelessWidget {
                           Icons.backup_rounded,
                           'النسخ الاحتياطي',
                           AdminBackupScreen(repository: repository),
+                          section: ContentSection.system,
                         ),
                     ],
                   ),

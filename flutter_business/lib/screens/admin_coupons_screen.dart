@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../core/business_format.dart';
 
 import '../data/business_repository.dart';
+import '../widgets/content_identity.dart';
 import '../widgets/business_brand.dart';
 
 class AdminCouponsScreen extends StatefulWidget {
@@ -378,7 +379,9 @@ class _AdminCouponsScreenState extends State<AdminCouponsScreen> {
       return date != null && date.isBefore(DateTime.now());
     }).length;
 
-    return Scaffold(
+    return Theme(
+      data: ContentIdentity.of(ContentSection.marketing).theme(Theme.of(context)),
+      child: Scaffold(
       appBar: AppBar(
         title: const Text('العروض والكوبونات'),
         actions: [
@@ -461,7 +464,7 @@ class _AdminCouponsScreenState extends State<AdminCouponsScreen> {
                 ],
               ),
             ),
-    );
+    ));
   }
 
   Widget _metric(String label, String value, IconData icon) => Container(

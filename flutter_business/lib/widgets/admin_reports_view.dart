@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../core/business_format.dart';
 import '../core/business_report.dart';
 import 'admin_ui.dart';
+import 'content_identity.dart';
 import 'business_brand.dart';
 
 /// Manager reports for a chosen period, on the same rules as the home page.
@@ -69,10 +70,9 @@ class _AdminReportsViewState extends State<AdminReportsView> {
         return AdminUi.page(
           wide: wide,
           children: [
-            AdminUi.header(
-              title: 'التقارير',
-              subtitle: 'المبيعات تنحسب من البضاعة المسلّمة، بدون أجور التوصيل',
-              wide: wide,
+            const ContentHero(
+              section: ContentSection.reports,
+              tagline: 'المبيعات تنحسب من البضاعة المسلّمة، بدون أجور التوصيل',
             ),
             const SizedBox(height: 12),
             _periods(),

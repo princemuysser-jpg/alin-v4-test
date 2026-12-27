@@ -4,6 +4,7 @@ import '../core/business_format.dart';
 import '../data/admin_delivery_pricing_repository.dart';
 import '../data/admin_growth_repository.dart';
 import '../data/business_repository.dart';
+import '../widgets/content_identity.dart';
 import '../widgets/admin_tools_view.dart';
 import '../widgets/admin_ui.dart';
 import '../widgets/business_brand.dart';
@@ -96,12 +97,12 @@ class _AdminToolsScreenState extends State<AdminToolsScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => Theme(
+      data: ContentIdentity.of(ContentSection.marketing).theme(Theme.of(context)),
+      child: Scaffold(
     backgroundColor: BusinessBrand.runtimeBackground,
     appBar: AppBar(
       title: const Text('التسويق والإعدادات'),
-      backgroundColor: Colors.white,
-      foregroundColor: BusinessBrand.ink,
     ),
     body: RefreshIndicator(
       onRefresh: _load,
@@ -180,5 +181,5 @@ class _AdminToolsScreenState extends State<AdminToolsScreen> {
         ],
       ),
     ),
-  );
+  ));
 }

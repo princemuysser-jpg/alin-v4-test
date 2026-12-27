@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../data/business_repository.dart';
+import '../widgets/content_identity.dart';
 import '../widgets/business_brand.dart';
 
 class AdminBackupScreen extends StatefulWidget {
@@ -222,7 +223,9 @@ class _AdminBackupScreenState extends State<AdminBackupScreen> {
   Widget build(BuildContext context) {
     final data = pending?['data'];
     final counts = pending?['counts'];
-    return Scaffold(
+    return Theme(
+      data: ContentIdentity.of(ContentSection.system).theme(Theme.of(context)),
+      child: Scaffold(
       appBar: AppBar(title: const Text('النسخ الاحتياطي والاستعادة')),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -322,7 +325,7 @@ class _AdminBackupScreenState extends State<AdminBackupScreen> {
           ),
         ],
       ),
-    );
+    ));
   }
 
   Widget _actionCard({required String title, required String subtitle, required IconData icon, required String button, required VoidCallback? onPressed}) => Card(
