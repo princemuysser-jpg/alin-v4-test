@@ -3,6 +3,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/business_format.dart';
 import '../core/library_flow.dart';
+import '../core/library_tools.dart';
+import '../widgets/alin_slip_print.dart';
 import '../data/business_finance_repository.dart';
 import '../data/business_repository.dart';
 import '../data/library_print_repository.dart';
@@ -48,6 +50,15 @@ class _LibraryDashboardScreenState extends State<LibraryDashboardScreen> {
   String? error;
   String filter = 'work';
   String tab = 'home';
+  String search = '';
+  bool printListOpen = false;
+  final searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    searchController.dispose();
+    super.dispose();
+  }
   final Set<String> busyOrders = {};
 
   bool get isPrinter => widget.account.role == 'printer';
@@ -116,12 +127,13 @@ class _LibraryDashboardScreenState extends State<LibraryDashboardScreen> {
       closedStatuses.contains('${o['status']}');
 
   List<Map<String, dynamic>> get visibleOrders {
+    final found = orders.where((o) => LibraryTools.matches(o, search));
     if (filter == 'ready') {
-      return orders.where((o) => '${o['status']}' == 'ready').toList();
+      return found.where((o) => '${o['status']}' == 'ready').toList();
     }
-    if (filter == 'completed') return orders.where(isDone).toList();
-    if (filter == 'all') return orders;
-    return orders
+    if (filter == 'completed') return found.where(isDone).toList();
+    if (filter == 'all') return found.toList();
+    return found
         .where((o) => !isClosed(o) && '${o['status']}' != 'ready')
         .toList();
   }
@@ -773,6 +785,8 @@ class _LibraryDashboardScreenState extends State<LibraryDashboardScreen> {
     return [
       hero,
       const SizedBox(height: 14),
+      _searchBox(),
+      if (tab == 'work' && search.isEmpty) _printListPanel(),
       if (tab == 'completed') ...[
         Wrap(spacing: 8, children: [
           for (final (value, label) in const [('completed', 'المسلّمة'), ('all', 'كل الطلبات')])
@@ -809,7 +823,14 @@ class _LibraryDashboardScreenState extends State<LibraryDashboardScreen> {
     final owed = finance == null
         ? null
         : number(finance!['remaining'] ?? finance!['debt_total']);
-    final work = orders.where((o) => !isClosed(o)).take(wide ? 4 : 3).toList();
+    final now = DateTime.now();
+    final forgotten = orders
+        .where((o) => (LibraryTools.waitingDays(o, now) ?? 0) >= 2)
+        .length;
+    final searching = search.trim().isNotEmpty;
+    final work = searching
+        ? orders.where((o) => LibraryTools.matches(o, search)).toList()
+        : orders.where((o) => !isClosed(o)).take(wide ? 4 : 3).toList();
     final shortcuts = [
       ContentShortcut(section: ContentSection.libraryWork, label: 'للتجهيز',
         hint: 'جديدة وبالطباعة', onTap: () => selectTab('work')),
@@ -914,6 +935,12 @@ class _LibraryDashboardScreenState extends State<LibraryDashboardScreen> {
         ),
       ),
       SizedBox(height: gap),
+      _todayPanel(LibraryTools.today(orders, DateTime.now())),
+      if (forgotten > 0) ...[
+        SizedBox(height: gap),
+        _waitingBanner(forgotten),
+      ],
+      SizedBox(height: gap),
       for (var i = 0; i < shortcuts.length; i += perRow) ...[
         if (i > 0) const SizedBox(height: 10),
         Row(children: [
@@ -924,11 +951,12 @@ class _LibraryDashboardScreenState extends State<LibraryDashboardScreen> {
         ]),
       ],
       SizedBox(height: gap),
+      _searchBox(),
       Row(children: [
-        Icon(Icons.bolt_rounded,
+        Icon(searching ? Icons.search_rounded : Icons.bolt_rounded,
           color: ContentIdentity.of(ContentSection.libraryWork).accent),
         const SizedBox(width: 5),
-        Expanded(child: Text('شغلك هسه', style: TextStyle(
+        Expanded(child: Text(searching ? 'نتائج البحث (${work.length})' : 'شغلك هسه', style: TextStyle(
           fontSize: 18, fontWeight: FontWeight.w900,
           color: ContentIdentity.of(ContentSection.libraryHome).deep))),
         TextButton(
@@ -940,7 +968,7 @@ class _LibraryDashboardScreenState extends State<LibraryDashboardScreen> {
       ..._status(),
       if (!loading && error == null)
         if (work.isEmpty)
-          _empty('ماكو طلبات عليك هسه')
+          _empty(searching ? 'ما لكيت طلب بهالبحث' : 'ماكو طلبات عليك هسه')
         else
           _grid(work.map(orderCard).toList()),
       SizedBox(height: gap),
@@ -991,18 +1019,238 @@ class _LibraryDashboardScreenState extends State<LibraryDashboardScreen> {
   }
 
   Future<void> _runStep(Map<String, dynamic> order, LibraryStep step) async {
-    if (step.finishes) {
-      final paid = '${order['payment_status']}' == 'paid';
-      final ok = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
+    if (step.finishes && !await confirmPickup(order)) return;
+    await transition(order, step.nextStatus);
+  }
+
+  Widget _searchBox() => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: TextField(
+      controller: searchController,
+      onChanged: (v) => setState(() => search = v),
+      textInputAction: TextInputAction.search,
+      decoration: InputDecoration(
+        hintText: 'دوّر بالاسم، رقم التلفون أو رقم الطلب',
+        prefixIcon: const Icon(Icons.search_rounded),
+        suffixIcon: search.isEmpty
+            ? null
+            : IconButton(
+                tooltip: 'مسح',
+                onPressed: () {
+                  searchController.clear();
+                  setState(() => search = '');
+                },
+                icon: const Icon(Icons.close_rounded),
+              ),
+        filled: true,
+        fillColor: Colors.white,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(color: ident.accent.withValues(alpha: .25)),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(color: ident.accent.withValues(alpha: .25)),
+        ),
+      ),
+    ),
+  );
+
+  Widget _printListPanel() {
+    final lines = LibraryTools.printList(orders);
+    if (lines.isEmpty) return const SizedBox.shrink();
+    final id = ContentIdentity.of(ContentSection.libraryWork);
+    final total = lines.fold<int>(0, (s, l) => s + l.copies);
+    final shown = printListOpen ? lines : lines.take(4).toList();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        color: Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: id.accent.withValues(alpha: .25)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              color: id.soft,
+              padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 8, 10),
+              child: Row(children: [
+                Icon(Icons.format_list_numbered_rounded, color: id.accent),
+                const SizedBox(width: 8),
+                Expanded(child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('قائمة الطباعة', style: TextStyle(
+                      fontWeight: FontWeight.w900, fontSize: 16, color: id.deep)),
+                    Text('${lines.length} عنوان • $total نسخة',
+                      style: const TextStyle(fontSize: 12.5, color: BusinessBrand.muted)),
+                  ],
+                )),
+                FilledButton.icon(
+                  onPressed: () async {
+                    try {
+                      await LibraryTools.printPrintList(lines, widget.account.name);
+                    } catch (e) {
+                      if (!mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                        content: Text('تعذر طباعة القائمة: ${'$e'.replaceFirst('Exception: ', '')}')));
+                    }
+                  },
+                  style: FilledButton.styleFrom(backgroundColor: id.accent),
+                  icon: const Icon(Icons.print_rounded, size: 18),
+                  label: const Text('اطبعها'),
+                ),
+              ]),
+            ),
+            for (final l in shown)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                child: Row(children: [
+                  Expanded(child: Text(l.title, maxLines: 2, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w700))),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: id.soft, borderRadius: BorderRadius.circular(99)),
+                    child: Text('× ${l.copies}', style: TextStyle(
+                      fontWeight: FontWeight.w900, color: id.deep)),
+                  ),
+                ]),
+              ),
+            if (lines.length > 4)
+              TextButton(
+                onPressed: () => setState(() => printListOpen = !printListOpen),
+                child: Text(printListOpen ? 'أقل' : 'كل القائمة (${lines.length})'),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _todayPanel(LibraryDay day) {
+    final id = ContentIdentity.of(ContentSection.financeSummary);
+    Widget item(String label, String value, Color color) => Expanded(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 12.5, color: BusinessBrand.muted)),
+        const SizedBox(height: 2),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(value, style: TextStyle(
+            fontSize: 18, fontWeight: FontWeight.w900, color: color)),
+        ),
+      ]),
+    );
+    return Material(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: id.accent.withValues(alpha: .25)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Icon(Icons.today_rounded, color: id.accent, size: 20),
+            const SizedBox(width: 6),
+            Text('حساب اليوم', style: TextStyle(
+              fontWeight: FontWeight.w900, fontSize: 15.5, color: id.deep)),
+          ]),
+          const SizedBox(height: 10),
+          Row(children: [
+            item('سلّمت', '${day.delivered} طلب', BusinessBrand.ink),
+            item('استلمت فلوس', money(day.cash), id.deep),
+            item(profitLabel, money(day.profit), AdminUi.tealText),
+          ]),
+          if (day.cash > 0) ...[
+            const SizedBox(height: 8),
+            Text('سلّم للإدارة ${money(day.cash - day.profit)} من فلوس اليوم وتبقى حصتك ${money(day.profit)}',
+              style: const TextStyle(fontSize: 12.5, color: BusinessBrand.muted)),
+          ],
+        ]),
+      ),
+    );
+  }
+
+  Widget _waitingBanner(int count) => Material(
+    color: const Color(0xFFFDECEC),
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(16),
+      side: BorderSide(color: BusinessBrand.danger.withValues(alpha: .3)),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: ListTile(
+      leading: const Icon(Icons.hourglass_bottom_rounded, color: BusinessBrand.danger),
+      title: Text('$count طلب جاهز صارله يومين أو أكثر وما انستلم',
+        style: const TextStyle(fontWeight: FontWeight.w800)),
+      subtitle: const Text('اتصل بالطالب أو بلّغه بالواتساب'),
+      trailing: const Icon(Icons.chevron_left_rounded),
+      onTap: () => selectTab('ready'),
+    ),
+  );
+
+  Future<void> notifyStudent(Map<String, dynamic> order) async {
+    final uri = LibraryTools.readyMessage(order, widget.account.name);
+    if (uri == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('رقم الطالب غير صالح للواتساب')));
+      return;
+    }
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
+
+  /// Asks for the last four digits of the student's phone before handover.
+  Future<bool> confirmPickup(Map<String, dynamic> order) async {
+    final code = LibraryTools.pickupCode(order);
+    final paid = '${order['payment_status']}' == 'paid';
+    final controller = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(builder: (context, setLocal) {
+        final typed = LibraryTools.digits(controller.text);
+        final matches = code.isEmpty || typed == code;
+        return AlertDialog(
           title: const Text('تأكيد التسليم'),
-          content: Text(
-            paid
-                ? 'سلّمت ${order['title'] ?? 'الطلب'} للطالب ${order['student_name'] ?? ''}؟'
-                : 'سلّمت ${order['title'] ?? 'الطلب'} للطالب ${order['student_name'] ?? ''} '
-                      'واستلمت منه ${money(order['total'])}؟',
-            style: const TextStyle(height: 1.6),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                paid
+                    ? 'سلّمت ${order['title'] ?? 'الطلب'} للطالب ${order['student_name'] ?? ''}؟'
+                    : 'سلّمت ${order['title'] ?? 'الطلب'} للطالب ${order['student_name'] ?? ''} '
+                          'واستلمت منه ${money(order['total'])}؟',
+                style: const TextStyle(height: 1.6),
+              ),
+              if (code.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                const Text('اطلب من الطالب آخر أربع أرقام من رقم تلفونه:',
+                  style: TextStyle(fontWeight: FontWeight.w700)),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: controller,
+                  autofocus: true,
+                  keyboardType: TextInputType.number,
+                  maxLength: 4,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 22, letterSpacing: 8,
+                    fontWeight: FontWeight.w900),
+                  onChanged: (_) => setLocal(() {}),
+                  decoration: InputDecoration(
+                    counterText: '',
+                    hintText: '••••',
+                    errorText: typed.length == 4 && !matches
+                        ? 'الرقم ما يطابق، تأكد من الطالب' : null,
+                  ),
+                ),
+              ],
+            ],
           ),
           actions: [
             TextButton(
@@ -1010,15 +1258,15 @@ class _LibraryDashboardScreenState extends State<LibraryDashboardScreen> {
               child: const Text('لا، بعد'),
             ),
             FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
+              onPressed: matches ? () => Navigator.pop(dialogContext, true) : null,
               child: const Text('نعم، سلّمته'),
             ),
           ],
-        ),
-      );
-      if (ok != true) return;
-    }
-    await transition(order, step.nextStatus);
+        );
+      }),
+    );
+    controller.dispose();
+    return ok == true;
   }
 
   Future<void> _call(String phone) async {
@@ -1045,6 +1293,8 @@ class _LibraryDashboardScreenState extends State<LibraryDashboardScreen> {
         onNote: () => saveLibraryNote(order),
         onPreview: () => openBookletPreview(order),
         onCall: () => _call('${order['student_phone'] ?? ''}'),
+        onNotify: () => notifyStudent(order),
+        onReceipt: () => printAlinOrderSlipFor(context, order),
       ),
     );
   }
