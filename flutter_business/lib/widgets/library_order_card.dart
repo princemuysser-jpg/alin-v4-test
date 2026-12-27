@@ -113,10 +113,7 @@ class LibraryOrderCard extends StatelessWidget {
                 ),
                 if (waited != null && waited >= 2) ...[
                   const SizedBox(width: 6),
-                  Flexible(
-                    flex: 2,
-                    child: AdminUi.pill('صارله $waited يوم', BusinessBrand.danger),
-                  ),
+                  AdminUi.pill(waited == 2 ? 'من يومين' : 'من $waited أيام', BusinessBrand.danger),
                 ],
                 const Spacer(),
                 Flexible(
@@ -262,16 +259,29 @@ class LibraryOrderCard extends StatelessWidget {
             ],
             if (canNotify) ...[
               const SizedBox(height: 8),
-              OutlinedButton.icon(
-                onPressed: busy ? null : onNotify,
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF128C4A),
-                  side: const BorderSide(color: Color(0xFF7FD3A3)),
-                  minimumSize: const Size.fromHeight(42),
+              Row(children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: busy ? null : onNotify,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFF128C4A),
+                      side: const BorderSide(color: Color(0xFF7FD3A3)),
+                      minimumSize: const Size.fromHeight(42),
+                    ),
+                    icon: const Icon(Icons.chat_rounded, size: 19),
+                    label: const Text('بلّغ الطالب', maxLines: 1),
+                  ),
                 ),
-                icon: const Icon(Icons.chat_rounded, size: 19),
-                label: const Text('بلّغ الطالب إنه جاهز', maxLines: 1),
-              ),
+                if (canReceipt) ...[
+                  const SizedBox(width: 8),
+                  OutlinedButton.icon(
+                    onPressed: busy ? null : onReceipt,
+                    style: OutlinedButton.styleFrom(minimumSize: const Size(0, 42)),
+                    icon: const Icon(Icons.receipt_long_rounded, size: 18),
+                    label: const Text('الوصل', maxLines: 1),
+                  ),
+                ],
+              ]),
             ],
             if (closed && canReceipt) ...[
               const SizedBox(height: 4),
@@ -296,7 +306,7 @@ class LibraryOrderCard extends StatelessWidget {
                         label: const Text('معاينة وطباعة', maxLines: 1),
                       ),
                     ),
-                  if (canReceipt)
+                  if (canReceipt && !canNotify)
                     Expanded(
                       child: TextButton.icon(
                         onPressed: busy ? null : onReceipt,
