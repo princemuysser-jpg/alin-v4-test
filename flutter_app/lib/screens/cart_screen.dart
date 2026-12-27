@@ -105,6 +105,7 @@ class _CartScreenState extends State<CartScreen> {
         });
       }
     }
+    final shortfall = c.productOrderShortfall;
     final subtotal = quote == null ? c.cartTotal : _num(quote!['subtotal']);
     final discount = quote == null ? 0 : _num(quote!['discount']);
     final afterDiscount = quote == null ? c.cartTotal : _num(quote!['total']);
@@ -265,6 +266,24 @@ class _CartScreenState extends State<CartScreen> {
                     ],
                   ),
                 ),
+                if (shortfall > 0)
+                  Container(
+                    width: double.infinity,
+                    color: const Color(0xFFFFF4E5),
+                    padding: EdgeInsets.fromLTRB(tablet ? 28 : 16, 10, tablet ? 28 : 16, 10),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.info_outline_rounded, color: AlinTheme.orange),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'أقل طلب للقرطاسية والهدايا ${groupedNumber(c.minProductOrder)} ${AlinConfig.currency}. ضيف غراض بـ${groupedNumber(shortfall)} ${AlinConfig.currency} بعد، أو اطلبها ويا ملزمة.',
+                            style: const TextStyle(fontWeight: FontWeight.w700, height: 1.5),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 SafeArea(
                   top: false,
                   child: Container(
@@ -286,7 +305,7 @@ class _CartScreenState extends State<CartScreen> {
                           width: tablet ? 240 : 170,
                           child: ElevatedButton(
                             style: ElevatedButton.styleFrom(backgroundColor: AlinTheme.orange, foregroundColor: AlinTheme.onOrange),
-                            onPressed: quoteBusy ? null : checkout,
+                            onPressed: quoteBusy || shortfall > 0 ? null : checkout,
                             child: const Text('إكمال الطلب', style: TextStyle(fontWeight: FontWeight.w900)),
                           ),
                         ),

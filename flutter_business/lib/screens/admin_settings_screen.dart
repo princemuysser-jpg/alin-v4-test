@@ -26,6 +26,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
   final adminNote = TextEditingController();
   final courierProfit = TextEditingController();
   final deliveryFee = TextEditingController();
+  final minProductOrder = TextEditingController();
   final pauseReason = TextEditingController();
   final heroTitle = TextEditingController();
   final heroText = TextEditingController();
@@ -50,6 +51,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
   @override
   void dispose() {
     for (final c in [
+      minProductOrder,
       platformName,
       shortName,
       lowStock,
@@ -97,6 +99,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
       adminNote.text = v('admin_internal_note', '');
       courierProfit.text = v('delegate_profit_percent', '30');
       deliveryFee.text = v('delivery_fee', '0');
+      minProductOrder.text = v('min_product_order', '0');
       pauseScope = v('order_pause_scope', '');
       pauseReason.text = v('order_pause_reason', '');
       deliveryEnabled = v('delivery_enabled', 'true') != 'false';
@@ -232,6 +235,14 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
   Widget _orders() => _page([
         _head('الطلبات والتوصيل', Icons.local_shipping_rounded),
         _field(deliveryFee, 'أجرة التوصيل الافتراضية', number: true),
+        _field(minProductOrder, 'أقل طلب للقرطاسية والهدايا (بدون ملزمة)', number: true),
+        const Padding(
+          padding: EdgeInsets.only(bottom: 8),
+          child: Text(
+            'إذا الطالب طلب قرطاسية أو هدايا بس وبمبلغ أقل من هذا، الطلب ما ينقبل. إذا وياها ملزمة أو كتاب ينقبل عادي. اكتب 0 حتى تطفيه.',
+            style: TextStyle(fontSize: 12.5, color: Color(0xFF667085), height: 1.5),
+          ),
+        ),
         const SizedBox(height: 10),
         DropdownButtonFormField<String>(
           value: pauseScope,
@@ -255,6 +266,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
         ),
         _saveButton(() => save({
               'delivery_fee': deliveryFee.text.trim(),
+              'min_product_order': minProductOrder.text.trim().isEmpty ? '0' : minProductOrder.text.trim(),
               'order_pause_scope': pauseScope,
               'order_pause_reason': pauseReason.text.trim(),
               'delivery_enabled': '$deliveryEnabled',

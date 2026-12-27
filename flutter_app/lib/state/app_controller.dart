@@ -433,6 +433,20 @@ class AppController extends ChangeNotifier {
   int get cartCount => cart.fold(0, (sum, e) => sum + e.qty);
   num get cartTotal => cart.fold<num>(0, (sum, e) => sum + e.total);
 
+  /// Least amount for an order of stationery and gifts alone (0 = no limit).
+  num get minProductOrder =>
+      num.tryParse('${bootstrap?.settings['min_product_order'] ?? ''}'.replaceAll(',', '').trim()) ?? 0;
+
+  /// What the cart still needs before it can be ordered; 0 when it is fine.
+  /// A booklet in the cart lifts the limit.
+  num get productOrderShortfall {
+    final min = minProductOrder;
+    if (min <= 0 || cart.isEmpty) return 0;
+    if (cart.any((e) => e.item.kind != 'product')) return 0;
+    final sum = cartTotal;
+    return sum >= min ? 0 : min - sum;
+  }
+
   Future<void> registerStudent({required String name, required String phone, required String pin}) async {
     final result = await repository.studentRegister(
       name: name,
