@@ -35,6 +35,10 @@ enum ContentSection {
   marketing,
   reports,
   system,
+  libraryHome,
+  libraryWork,
+  libraryReady,
+  libraryDone,
 }
 
 class ContentIdentity {
@@ -281,6 +285,39 @@ class ContentIdentity {
       deep: Color(0xFF1F2937),
       accent: Color(0xFF475569),
       soft: Color(0xFFEEF2F6),
+    ),
+    // Library and printer portal: warm amber home, orange work, teal ready, green done.
+    ContentSection.libraryHome => const ContentIdentity(
+      title: 'الرئيسية',
+      tagline: 'طلبات الاستلام والتجهيز والحساب',
+      icon: Icons.local_library_rounded,
+      deep: Color(0xFF4A2A0A),
+      accent: Color(0xFFC27C0E),
+      soft: Color(0xFFFFF3DC),
+    ),
+    ContentSection.libraryWork => const ContentIdentity(
+      title: 'للتجهيز',
+      tagline: 'الطلبات الجديدة واللي بالطباعة',
+      icon: Icons.print_rounded,
+      deep: Color(0xFF7C2D12),
+      accent: Color(0xFFEA580C),
+      soft: Color(0xFFFFEDD5),
+    ),
+    ContentSection.libraryReady => const ContentIdentity(
+      title: 'جاهزة للتسليم',
+      tagline: 'تنتظر الطالب يستلمها',
+      icon: Icons.inventory_2_rounded,
+      deep: Color(0xFF115E59),
+      accent: Color(0xFF14B8A6),
+      soft: Color(0xFFCCFBF1),
+    ),
+    ContentSection.libraryDone => const ContentIdentity(
+      title: 'المسلّمة',
+      tagline: 'الطلبات اللي سلّمتها',
+      icon: Icons.task_alt_rounded,
+      deep: Color(0xFF14532D),
+      accent: Color(0xFF16A34A),
+      soft: Color(0xFFDCFCE7),
     ),
   };
 
