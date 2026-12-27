@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/business_repository.dart';
+import '../widgets/content_identity.dart';
 import '../widgets/business_brand.dart';
 import 'admin_delivery_pricing_screen.dart';
 import 'admin_finance_v2_screen.dart';
@@ -107,7 +108,9 @@ class _AdminCourierHubScreenState extends State<AdminCourierHubScreen> {
           '${e['status']}'.toLowerCase() != 'cancelled';
     }).length;
 
-    return Scaffold(
+    return Theme(
+      data: ContentIdentity.of(ContentSection.couriers).theme(Theme.of(context)),
+      child: Scaffold(
       appBar: AppBar(
         title: const Text('مركز المندوبين'),
         actions: [
@@ -128,44 +131,40 @@ class _AdminCourierHubScreenState extends State<AdminCourierHubScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  _header(),
-                  const SizedBox(height: 12),
-                  LayoutBuilder(
-                    builder: (context, c) {
-                      final count = c.maxWidth >= 900 ? 4 : 2;
-                      return GridView.count(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        crossAxisCount: count,
-                        crossAxisSpacing: 10,
-                        mainAxisSpacing: 10,
-                        childAspectRatio: c.maxWidth >= 900 ? 2.25 : 1.5,
-                        children: [
-                          _metric(
-                            'كل المندوبين',
-                            '${couriers.length}',
-                            Icons.groups_rounded,
-                          ),
-                          _metric(
-                            'الفعالون',
-                            '$active',
-                            Icons.check_circle_rounded,
-                          ),
-                          _metric(
-                            'طلبات حالية',
-                            '$currentOrders',
-                            Icons.local_shipping_rounded,
-                          ),
-                          _metric(
-                            'طلبات مكتملة',
-                            '$completedOrders',
-                            Icons.task_alt_rounded,
-                          ),
-                        ],
-                      );
-                    },
+                  ContentHero(
+                    section: ContentSection.couriers,
+                    tagline: 'المندوبون والطلبات والمناطق والحسابات بمكان واحد',
+                    stats: [
+                      ContentStat('الكل', '${couriers.length}'),
+                      ContentStat('فعّالون', '$active'),
+                      ContentStat('حالية', '$currentOrders'),
+                      ContentStat('مكتملة', '$completedOrders'),
+                    ],
+                    actionLabel: 'المناطق والأسعار',
+                    actionIcon: Icons.map_rounded,
+                    onAction: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            AdminDeliveryPricingScreen(repository: widget.repository),
+                      ),
+                    ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton.icon(
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              AdminFinanceV2Screen(repository: widget.repository),
+                        ),
+                      ),
+                      icon: const Icon(Icons.account_balance_wallet_rounded),
+                      label: const Text('حسابات المندوبين والتسويات'),
+                    ),
+                  ),
                   Card(
                     child: Padding(
                       padding: const EdgeInsets.all(12),
@@ -192,116 +191,8 @@ class _AdminCourierHubScreenState extends State<AdminCourierHubScreen> {
                 ],
               ),
             ),
-    );
+    ));
   }
-
-  Widget _header() => Container(
-    padding: const EdgeInsets.all(18),
-    decoration: BoxDecoration(
-      gradient: BusinessBrand.heroGradient,
-      borderRadius: BorderRadius.circular(24),
-    ),
-    child: LayoutBuilder(
-      builder: (context, c) {
-        final title = const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'إدارة المندوبين والتوصيل',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 21,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-            SizedBox(height: 4),
-            Text(
-              'المندوبون والطلبات والمناطق والحسابات في مركز واحد.',
-              style: TextStyle(color: Colors.white70),
-            ),
-          ],
-        );
-        final actions = Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: BusinessBrand.navy,
-              ),
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) =>
-                      AdminDeliveryPricingScreen(repository: widget.repository),
-                ),
-              ),
-              icon: const Icon(Icons.map_rounded),
-              label: const Text('المناطق والأسعار'),
-            ),
-            OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                foregroundColor: Colors.white,
-                side: const BorderSide(color: Colors.white54),
-              ),
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) =>
-                      AdminFinanceV2Screen(repository: widget.repository),
-                ),
-              ),
-              icon: const Icon(Icons.account_balance_wallet_rounded),
-              label: const Text('الحسابات'),
-            ),
-          ],
-        );
-        if (c.maxWidth >= 750)
-          return Row(
-            children: [
-              Expanded(child: title),
-              actions,
-            ],
-          );
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [title, const SizedBox(height: 14), actions],
-        );
-      },
-    ),
-  );
-
-  Widget _metric(String label, String value, IconData icon) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(12),
-      child: Row(
-        children: [
-          CircleAvatar(
-            backgroundColor: BusinessBrand.softBlue,
-            child: Icon(icon, color: BusinessBrand.navy),
-          ),
-          const SizedBox(width: 9),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  value,
-                  style: const TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-              ],
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
 
   Widget _courierCard(Map<String, dynamic> courier) {
     final id = '${courier['id'] ?? ''}';

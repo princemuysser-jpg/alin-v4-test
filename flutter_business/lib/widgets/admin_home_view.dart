@@ -7,6 +7,7 @@ import '../core/business_format.dart';
 import '../core/business_order_flow.dart';
 import '../core/business_order_list.dart';
 import 'business_brand.dart';
+import 'content_identity.dart';
 import 'order_status_chip.dart';
 
 /// One thing that needs the manager, with a single action.
@@ -94,19 +95,18 @@ class AdminHomeView extends StatelessWidget {
       return ListView(
         padding: EdgeInsets.fromLTRB(wide ? 28 : 14, 18, wide ? 28 : 14, 32),
         children: [
-          Text(
-            dateLabel(now),
-            style: const TextStyle(fontSize: 14, color: BusinessBrand.muted),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            headline(tasks.length),
-            style: TextStyle(
-              fontSize: wide ? 28 : 23,
-              height: 1.35,
-              fontWeight: FontWeight.w800,
-              color: BusinessBrand.ink,
-            ),
+          ContentHero(
+            section: ContentSection.adminHome,
+            title: headline(tasks.length),
+            tagline: dateLabel(now),
+            stats: [
+              ContentStat('شغلات تنتظرك', BusinessFormat.grouped(tasks.length)),
+              ContentStat('طلبات مفتوحة', BusinessFormat.grouped(
+                BusinessOrderList.select(groupedOrders, filter: 'active').length),
+                onTap: () => onOpenOrders('active')),
+              ContentStat('ربح الأسبوع', BusinessFormat.money(weekProfit),
+                onTap: onOpenFinance),
+            ],
           ),
           SizedBox(height: gap),
           if (appUsers != null) ...[appUsers!, SizedBox(height: gap)],

@@ -4,6 +4,7 @@ import '../core/business_format.dart';
 import '../core/business_order_flow.dart';
 import '../core/business_order_list.dart';
 import 'business_brand.dart';
+import 'content_identity.dart';
 import 'order_status_chip.dart';
 
 /// Orders list: one row per customer order, one button for its next step.
@@ -60,6 +61,8 @@ class AdminOrdersView extends StatelessWidget {
     required this.onStep,
     required this.panelBuilder,
   });
+
+  static final _accent = ContentIdentity.of(ContentSection.orders).accent;
 
   static const _filters = [
     ('active', 'المفتوحة'), ('new', 'جديد'), ('preparing', 'تجهيز'),
@@ -219,37 +222,20 @@ class AdminOrdersView extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'الطلبات',
-                      style: TextStyle(
-                        fontSize: 24,
-                        height: 1.3,
-                        fontWeight: FontWeight.w800,
-                        color: BusinessBrand.ink,
-                      ),
-                    ),
-                    Text(
-                      openCount == 0 ? 'ماكو طلبات مفتوحة' : '$openCount مفتوحة',
-                      style: const TextStyle(
-                        fontSize: 13.5,
-                        color: BusinessBrand.muted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              OutlinedButton.icon(
-                onPressed: onReceipts,
-                icon: const Icon(Icons.receipt_outlined, size: 19),
-                label: const Text('الوصولات'),
-              ),
+          ContentHero(
+            section: ContentSection.orders,
+            tagline: openCount == 0 ? 'ماكو طلبات مفتوحة' : '$openCount مفتوحة هسه',
+            stats: [
+              ContentStat('مفتوحة', '${countFor('active')}',
+                onTap: () => onFilter('active')),
+              ContentStat('جديدة', '${countFor('new')}',
+                onTap: () => onFilter('new')),
+              ContentStat('مكتملة', '${countFor('done')}',
+                onTap: () => onFilter('done')),
             ],
+            actionLabel: 'الوصولات',
+            actionIcon: Icons.receipt_outlined,
+            onAction: onReceipts,
           ),
           const SizedBox(height: 14),
           if (stacked) ...[
@@ -290,11 +276,11 @@ class AdminOrdersView extends StatelessWidget {
         selected: selected,
         button: true,
         child: Material(
-          color: selected ? BusinessBrand.runtimePrimary : BusinessBrand.runtimeCard,
+          color: selected ? _accent : BusinessBrand.runtimeCard,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(12),
             side: BorderSide(
-              color: selected ? BusinessBrand.runtimePrimary : BusinessBrand.border,
+              color: selected ? _accent : _accent.withValues(alpha: .22),
             ),
           ),
           clipBehavior: Clip.antiAlias,

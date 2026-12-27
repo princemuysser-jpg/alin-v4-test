@@ -3,6 +3,7 @@ import '../core/business_format.dart';
 
 import '../data/admin_delivery_pricing_repository.dart';
 import '../data/business_repository.dart';
+import '../widgets/content_identity.dart';
 
 class AdminDeliveryPricingScreen extends StatefulWidget {
   final BusinessRepository repository;
@@ -203,7 +204,9 @@ class _AdminDeliveryPricingScreenState extends State<AdminDeliveryPricingScreen>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return Theme(
+      data: ContentIdentity.of(ContentSection.delivery).theme(Theme.of(context)),
+      child: Scaffold(
       appBar: AppBar(
         title: const Text('التوصيل والمناطق'),
         actions: [IconButton(onPressed: busy ? null : load, icon: const Icon(Icons.refresh_rounded))],
@@ -229,7 +232,7 @@ class _AdminDeliveryPricingScreenState extends State<AdminDeliveryPricingScreen>
       floatingActionButton: tab == 'areas'
           ? FloatingActionButton.extended(onPressed: busy ? null : () => editArea(), icon: const Icon(Icons.add_location_alt_rounded), label: const Text('إضافة منطقة'))
           : null,
-    );
+    ));
   }
 
   Widget _areas() {

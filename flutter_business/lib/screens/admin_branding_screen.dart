@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/business_repository.dart';
+import '../widgets/content_identity.dart';
 import '../widgets/business_brand.dart';
 
 class AdminBrandingScreen extends StatefulWidget {
@@ -346,7 +347,9 @@ class _AdminBrandingScreenState extends State<AdminBrandingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return Theme(
+      data: ContentIdentity.of(ContentSection.system).theme(Theme.of(context)),
+      child: Scaffold(
       appBar: AppBar(
         title: const Text('الهوية البصرية'),
         actions: [
@@ -406,7 +409,7 @@ class _AdminBrandingScreenState extends State<AdminBrandingScreen> {
                 ),
               ),
             ),
-    );
+    ));
   }
 
   Widget _editor() => Column(

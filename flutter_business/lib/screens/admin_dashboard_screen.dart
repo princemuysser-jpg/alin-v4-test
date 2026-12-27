@@ -14,6 +14,7 @@ import '../data/business_notification_repository.dart';
 import '../models/business_account.dart';
 import '../widgets/business_role_navigation.dart';
 import '../widgets/business_brand.dart';
+import '../widgets/content_identity.dart';
 import '../widgets/business_app_mark.dart';
 import '../core/business_finance_parties.dart';
 import '../widgets/admin_accounts_view.dart';
@@ -425,6 +426,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             ),
           const SizedBox(width: 8),
         ],
+        // Thin strip in the current section's colours.
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(3),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 300),
+            height: 3,
+            decoration: BoxDecoration(gradient: ident.gradient),
+          ),
+        ),
       ),
       body: loading
           ? const Center(child: CircularProgressIndicator())
@@ -445,7 +455,31 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 ),
               ),
             )
-          : RefreshIndicator(onRefresh: load, child: pages[index]),
+          : Theme(
+              data: ident.theme(Theme.of(context)),
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 260),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                layoutBuilder: (current, previous) => Stack(
+                  alignment: Alignment.topCenter,
+                  children: [...previous, if (current != null) current],
+                ),
+                transitionBuilder: (child, animation) => FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(
+                    position: Tween<Offset>(
+                      begin: const Offset(0, .02), end: Offset.zero,
+                    ).animate(animation),
+                    child: child,
+                  ),
+                ),
+                child: KeyedSubtree(
+                  key: ValueKey('admin-section-$index'),
+                  child: RefreshIndicator(onRefresh: load, child: pages[index]),
+                ),
+              ),
+            ),
       bottomNavigationBar: desktop ? null : _phoneNavigation(),
     );
 
@@ -642,11 +676,43 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   static const _phoneSections = [0, 1, 3, 4, 2];
 
+  static ContentSection sectionOf(int index) => switch (index) {
+    1 => ContentSection.orders,
+    2 => ContentSection.accounts,
+    3 => ContentSection.financeSummary,
+    4 => ContentSection.overview,
+    5 => ContentSection.receipts,
+    _ => ContentSection.adminHome,
+  };
+
+  ContentIdentity get ident => ContentIdentity.of(sectionOf(index));
+
   Widget _phoneNavigation() {
     // Receipts belong to orders in the phone bar.
     final section = index == 5 ? 1 : index;
-    return NavigationBar(
+    final id = ident;
+    return NavigationBarTheme(
+      data: NavigationBarThemeData(
+        labelTextStyle: WidgetStateProperty.resolveWith((s) => TextStyle(
+          fontSize: 11.5,
+          fontWeight: s.contains(WidgetState.selected)
+            ? FontWeight.w900 : FontWeight.w600,
+          color: s.contains(WidgetState.selected)
+            ? id.deep : BusinessBrand.muted,
+        )),
+        iconTheme: WidgetStateProperty.resolveWith((s) => IconThemeData(
+          color: s.contains(WidgetState.selected)
+            ? id.accent : BusinessBrand.muted,
+        )),
+      ),
+      child: NavigationBar(
       height: 66,
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      shadowColor: Colors.black26,
+      elevation: 6,
+      indicatorColor: id.soft,
+      animationDuration: const Duration(milliseconds: 350),
       selectedIndex: _phoneSections.indexOf(section),
       onDestinationSelected: (value) =>
           setState(() => index = _phoneSections[value]),
@@ -677,6 +743,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           label: 'الحسابات',
         ),
       ],
+      ),
     );
   }
 
@@ -999,85 +1066,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(14, 16, 14, 28),
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'الوصولات',
-                    style: TextStyle(
-                      fontSize: 21,
-                      fontWeight: FontWeight.w900,
-                      color: Color(0xFF143B68),
-                    ),
-                  ),
-                  SizedBox(height: 3),
-                  Text(
-                    'وصولات الطلبات المكتملة مع البحث والتصفية والإجماليات',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: Color(0xFF667085),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-              decoration: BoxDecoration(
-                color: const Color(0xFFEAF2FB),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Text(
-                '${visibleReceipts.length} وصل',
-                style: const TextStyle(
-                  color: Color(0xFF143B68),
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-            ),
+        ContentHero(
+          section: ContentSection.receipts,
+          tagline: 'وصولات الطلبات المكتملة: ${BusinessFormat.grouped(deliveryCount)} توصيل و${BusinessFormat.grouped(pickupCount)} استلام',
+          stats: [
+            ContentStat('عدد الوصولات', BusinessFormat.grouped(visibleReceipts.length)),
+            ContentStat('إجمالي المبيعات', money(totalSales)),
+            ContentStat('أجور التوصيل', money(totalDelivery)),
           ],
-        ),
-        const SizedBox(height: 14),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final columns = constraints.maxWidth >= 900
-                ? 3
-                : constraints.maxWidth >= 560
-                    ? 2
-                    : 1;
-            return GridView.count(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              crossAxisCount: columns,
-              crossAxisSpacing: 9,
-              mainAxisSpacing: 9,
-              childAspectRatio: columns == 1 ? 3.15 : 2.25,
-              children: [
-                _receiptMetricCard(
-                  'عدد الوصولات',
-                  '${visibleReceipts.length}',
-                  Icons.receipt_long_rounded,
-                  const Color(0xFF7C3AED),
-                ),
-                _receiptMetricCard(
-                  'إجمالي المبيعات',
-                  money(totalSales),
-                  Icons.payments_rounded,
-                  const Color(0xFF16A34A),
-                ),
-                _receiptMetricCard(
-                  'أجور التوصيل',
-                  money(totalDelivery),
-                  Icons.delivery_dining_rounded,
-                  const Color(0xFFFF7A00),
-                ),
-              ],
-            );
-          },
         ),
         const SizedBox(height: 13),
         TextField(
@@ -1173,70 +1169,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             ),
           ),
       ],
-    );
-  }
-
-  Widget _receiptMetricCard(
-    String label,
-    String value,
-    IconData icon,
-    Color accent,
-  ) {
-    return Container(
-      padding: const EdgeInsets.all(13),
-      decoration: BoxDecoration(
-        color: BusinessBrand.pastel(accent, strength: .12),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: accent.withValues(alpha: .18)),
-        boxShadow: [
-          BoxShadow(
-            color: accent.withValues(alpha: .07),
-            blurRadius: 12,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: accent.withValues(alpha: .10),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(icon, color: accent, size: 21),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: const TextStyle(
-                    color: Color(0xFF667085),
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  value,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Color(0xFF143B68),
-                    fontSize: 16,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
     );
   }
 

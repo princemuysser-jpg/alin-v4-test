@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/business_finance_parties.dart';
 import '../core/business_format.dart';
 import 'admin_ui.dart';
+import 'content_identity.dart';
 import 'business_brand.dart';
 
 /// Manager accounts: one list with role, area, balance and status.
@@ -108,45 +109,20 @@ class _AdminAccountsViewState extends State<AdminAccountsView> {
       return AdminUi.page(
         wide: wide,
         children: [
-          AdminUi.header(
-            title: 'الحسابات',
-            subtitle: 'المدرسون والمكتبات والمندوبون والمطابع والإدارة',
-            wide: wide,
-            actions: [
-              FilledButton.icon(
-                onPressed: widget.onCreate,
-                icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
-                label: const Text('إضافة حساب'),
-              ),
+          ContentHero(
+            section: ContentSection.accounts,
+            tagline: 'المدرسون والمكتبات والمندوبون والمطابع والإدارة • ${BusinessFormat.grouped(all.length)} حساب',
+            stats: [
+              ContentStat('فعّالة', BusinessFormat.grouped(active),
+                onTap: () => setState(() => status = 'active')),
+              ContentStat('تنتظر موافقتك', BusinessFormat.grouped(pending),
+                onTap: () => setState(() => status = 'pending')),
+              ContentStat('متوقفة', BusinessFormat.grouped(inactive),
+                onTap: () => setState(() => status = 'inactive')),
             ],
-          ),
-          SizedBox(height: gap),
-          AdminUi.stats(
-            [
-              AdminUi.stat(
-                label: 'فعّالة',
-                hint: 'من أصل ${BusinessFormat.grouped(all.length)} حساب',
-                accent: BusinessBrand.teal,
-                value: _count(active),
-                onTap: () => setState(() => status = 'active'),
-              ),
-              AdminUi.stat(
-                label: 'تنتظر موافقتك',
-                hint: pending == 0 ? 'ماكو طلبات' : 'اضغط حتى تشوفها',
-                accent: AdminUi.amber,
-                value: _count(pending),
-                onTap: () => setState(() => status = 'pending'),
-              ),
-              AdminUi.stat(
-                label: 'متوقفة',
-                hint: 'غير فعّالة أو مرفوضة',
-                accent: BusinessBrand.danger,
-                value: _count(inactive),
-                onTap: () => setState(() => status = 'inactive'),
-              ),
-            ],
-            wide: wide,
-            compact: true,
+            actionLabel: 'إضافة حساب',
+            actionIcon: Icons.person_add_alt_1_rounded,
+            onAction: widget.onCreate,
           ),
           SizedBox(height: gap),
           AdminUi.panel(
@@ -265,19 +241,6 @@ class _AdminAccountsViewState extends State<AdminAccountsView> {
         const SizedBox(width: 8),
         AdminUi.pill('$count', AdminUi.blue),
       ],
-    ),
-  );
-
-  Widget _count(num value) => FittedBox(
-    fit: BoxFit.scaleDown,
-    alignment: AlignmentDirectional.centerStart,
-    child: Text(
-      BusinessFormat.grouped(value),
-      style: const TextStyle(
-        fontSize: 24,
-        fontWeight: FontWeight.w800,
-        color: BusinessBrand.ink,
-      ),
     ),
   );
 

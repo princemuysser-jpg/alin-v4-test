@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/admin_growth_repository.dart';
 import '../data/business_repository.dart';
+import '../widgets/content_identity.dart';
 
 class AdminGrowthControlsScreen extends StatefulWidget {
   final BusinessRepository repository;
@@ -211,7 +212,9 @@ class _AdminGrowthControlsScreenState extends State<AdminGrowthControlsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return Theme(
+      data: ContentIdentity.of(ContentSection.delivery).theme(Theme.of(context)),
+      child: Scaffold(
       appBar: AppBar(title: const Text('الطلبات والعملاء والعروض')),
       body: loading
           ? const Center(child: CircularProgressIndicator())
@@ -293,6 +296,6 @@ class _AdminGrowthControlsScreenState extends State<AdminGrowthControlsScreen> {
                 ],
               ),
             ),
-    );
+    ));
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'admin_ui.dart';
+import 'content_identity.dart';
 import 'business_brand.dart';
 
 /// One tool with a live status line, such as "8 كوبونات فعّالة".
@@ -46,10 +47,10 @@ class AdminToolsView extends StatelessWidget {
       return AdminUi.page(
         wide: wide,
         children: [
-          AdminUi.header(
+          const ContentHero(
+            section: ContentSection.marketing,
             title: 'التسويق والإعدادات',
-            subtitle: 'استقبال الطلبات والتوصيل والعروض وإعدادات المنصة',
-            wide: wide,
+            tagline: 'استقبال الطلبات والتوصيل والعروض وإعدادات المنصة',
           ),
           SizedBox(height: wide ? 22 : 14),
           if (wide)

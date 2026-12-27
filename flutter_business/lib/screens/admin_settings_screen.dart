@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/business_repository.dart';
+import '../widgets/content_identity.dart';
 import '../widgets/business_brand.dart';
 
 class AdminSettingsScreen extends StatefulWidget {
@@ -143,6 +144,8 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
   Widget build(BuildContext context) {
     return DefaultTabController(
       length: 5,
+      child: Theme(
+      data: ContentIdentity.of(ContentSection.system).theme(Theme.of(context)),
       child: Scaffold(
         appBar: AppBar(
           title: const Text('إعدادات المنصة'),
@@ -177,7 +180,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                       _about(),
                     ],
                   ),
-      ),
+      )),
     );
   }
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/business_repository.dart';
+import '../widgets/content_identity.dart';
 import '../widgets/admin_reports_view.dart';
 import '../widgets/app_users_stats.dart';
 import '../widgets/business_brand.dart';
@@ -57,12 +58,12 @@ class _AdminReportsScreenState extends State<AdminReportsScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => Theme(
+      data: ContentIdentity.of(ContentSection.reports).theme(Theme.of(context)),
+      child: Scaffold(
     backgroundColor: BusinessBrand.runtimeBackground,
     appBar: AppBar(
       title: const Text('التقارير'),
-      backgroundColor: Colors.white,
-      foregroundColor: BusinessBrand.ink,
       actions: [
         IconButton(
           tooltip: 'تحديث',
@@ -99,5 +100,5 @@ class _AdminReportsScreenState extends State<AdminReportsScreen> {
               appUsers: AppUsersChart(repository: widget.repository),
             ),
           ),
-  );
+  ));
 }
