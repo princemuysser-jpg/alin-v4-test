@@ -6,6 +6,7 @@ import '../data/business_repository.dart';
 import '../widgets/alin_receipt_template.dart';
 import '../widgets/business_brand.dart';
 import '../widgets/content_identity.dart';
+import 'supplier_statement_screen.dart';
 
 /// Stationery suppliers: what each is owed for sold items, and settling it.
 class AdminSuppliersScreen extends StatefulWidget {
@@ -266,7 +267,23 @@ class _SupplierDetailsState extends State<_SupplierDetails> {
     return Theme(
       data: id.theme(Theme.of(context)),
       child: Scaffold(
-        appBar: AppBar(title: Text(supplierName)),
+        appBar: AppBar(
+          title: Text(supplierName),
+          actions: [
+            TextButton.icon(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => SupplierStatementScreen(
+                  repository: widget.repository,
+                  supplierName: supplierName,
+                  supplierId: supplierId,
+                ),
+              )),
+              icon: const Icon(Icons.print_rounded),
+              label: const Text('كشف حساب'),
+            ),
+            const SizedBox(width: 8),
+          ],
+        ),
         body: RefreshIndicator(
           onRefresh: load,
           child: ListView(

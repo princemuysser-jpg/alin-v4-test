@@ -3,16 +3,17 @@ import 'dart:math';
 import '../core/pack_pricing.dart';
 import '../widgets/delivery_time_field.dart';
 import '../core/business_format.dart';
-import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../core/optimized_store_media.dart';
 import '../data/business_repository.dart';
+import '../data/business_supplier_repository.dart';
+import '../data/store_image_uploader.dart';
 import '../widgets/business_brand.dart';
 import '../widgets/content_identity.dart';
+import '../widgets/supplier_proposals_review.dart';
 
 enum StoreManagementTab { products, categories, banners }
 
@@ -66,6 +67,7 @@ class _AdminStoreManagementScreenState
   List<Map<String, dynamic>> categories = [];
   List<Map<String, dynamic>> subcategories = [];
   List<Map<String, dynamic>> suppliers = [];
+  List<Map<String, dynamic>> proposals = [];
   List<Map<String, dynamic>> banners = [];
 
   SupabaseClient get client => widget.repository.client;
@@ -142,6 +144,12 @@ class _AdminStoreManagementScreenState
     } catch (_) {
       // Before database step 038 there are no supplier accounts.
     }
+    try {
+      final rows = await widget.repository.adminSupplierProposals();
+      if (mounted) setState(() => proposals = rows);
+    } catch (_) {
+      // Before database step 042, or for accountants.
+    }
   }
 
   String _publicImage(dynamic value) {
@@ -179,45 +187,8 @@ class _AdminStoreManagementScreenState
     return paths;
   }
 
-  Future<String> _uploadPicked(PlatformFile file, String folder) async {
-    final bytes = file.bytes;
-    if (bytes == null || bytes.isEmpty) throw Exception('تعذر قراءة الصورة');
-    if (bytes.length > 5 * 1024 * 1024) {
-      throw Exception('حجم الصورة يجب أن يكون أقل من 5MB');
-    }
-    final prepared = OptimizedStoreMedia.fromBytes(
-      Uint8List.fromList(bytes),
-      sourceExtension: (file.extension ?? 'png').toLowerCase(),
-    );
-    final stem =
-        '$folder/${DateTime.now().millisecondsSinceEpoch}-${Random().nextInt(99999)}';
-    final path = '$stem.full.${prepared.fullExtension}';
-    final thumbPath = '$stem.thumb.webp';
-    await client.storage.from(_bucket).uploadBinary(
-      path,
-      prepared.fullBytes,
-      fileOptions: FileOptions(
-        contentType: prepared.fullContentType,
-        upsert: false,
-        cacheControl: '604800',
-      ),
-    );
-    // Thumbnails are optional; a failed secondary upload cannot break product creation.
-    try {
-      await client.storage.from(_bucket).uploadBinary(
-        thumbPath,
-        prepared.thumbnailBytes,
-        fileOptions: const FileOptions(
-          contentType: 'image/webp',
-          upsert: false,
-          cacheControl: '604800',
-        ),
-      );
-    } catch (_) {
-      // Fall back to the full image for the storefront.
-    }
-    return path;
-  }
+  Future<String> _uploadPicked(PlatformFile file, String folder) =>
+      StoreImageUploader.upload(client, file, folder);
 
   @override
   Widget build(BuildContext context) {
@@ -310,6 +281,16 @@ class _AdminStoreManagementScreenState
             onAction: () => _productDialog(),
           ),
           const SizedBox(height: 14),
+          if (proposals.isNotEmpty) ...[
+            SupplierProposalsReview(
+              proposals: proposals,
+              imageUrl: (path) =>
+                  StoreImageUploader.publicUrl(client, path, thumb: true),
+              onApprove: _approveProposal,
+              onReject: _rejectProposal,
+            ),
+            const SizedBox(height: 14),
+          ],
           Card(
             child: Padding(
               padding: const EdgeInsets.all(12),
@@ -474,62 +455,99 @@ class _AdminStoreManagementScreenState
     );
   }
 
-  Future<void> _productDialog({Map<String, dynamic>? existing}) async {
-    final name = TextEditingController(text: '${existing?['name'] ?? ''}');
-    final price = TextEditingController(text: '${existing?['price'] ?? ''}');
+  Future<void> _approveProposal(Map<String, dynamic> p) => _productDialog(
+    draft: {
+      '_proposal_id': '${p['id']}',
+      'name': p['name'],
+      'type': p['type'],
+      'price': p['price'],
+      'pack_size': p['pack_size'],
+      'pack_price': p['pack_price'],
+      'stock': p['stock'],
+      'low_stock_limit': 3,
+      'description': p['description'],
+      'images': p['images'],
+      'supplier_type': 'supplier',
+      'supplier_account_id': p['supplier_id'],
+      'supplier_share_percent': p['last_share_percent'] ?? 70,
+      'status': 'published',
+    },
+  );
+
+  Future<void> _rejectProposal(Map<String, dynamic> p) async {
+    final note = await askProposalRejection(context, '${p['name']}');
+    if (note == null) return;
+    try {
+      await widget.repository
+          .adminReviewSupplierProposal('${p['id']}', approve: false, note: note);
+      _snack('بلّغنا المورّد بالسبب');
+    } catch (e) {
+      _snack(supplierErrorText(e));
+    }
+    await _loadSuppliers();
+  }
+
+  Future<void> _productDialog({
+    Map<String, dynamic>? existing,
+    Map<String, dynamic>? draft,
+  }) async {
+    // A draft fills the form for a new product: a supplier's proposal.
+    final initial = existing ?? draft;
+    final name = TextEditingController(text: '${initial?['name'] ?? ''}');
+    final price = TextEditingController(text: '${initial?['price'] ?? ''}');
     final salePrice = TextEditingController(
-      text: '${existing?['sale_price'] ?? ''}',
+      text: '${initial?['sale_price'] ?? ''}',
     );
     String plain(dynamic v) {
       final n = num.tryParse('${v ?? ''}');
       return n == null || n <= 0 ? '' : '${n == n.roundToDouble() ? n.round() : n}';
     }
 
-    final packSize = TextEditingController(text: plain(existing?['pack_size']));
-    final packPrice = TextEditingController(text: plain(existing?['pack_price']));
+    final packSize = TextEditingController(text: plain(initial?['pack_size']));
+    final packPrice = TextEditingController(text: plain(initial?['pack_price']));
     bool sellsPack = packSize.text.isNotEmpty && packPrice.text.isNotEmpty;
-    final stock = TextEditingController(text: '${existing?['stock'] ?? 0}');
+    final stock = TextEditingController(text: '${initial?['stock'] ?? 0}');
     final lowStock = TextEditingController(
-      text: '${existing?['low_stock_limit'] ?? 5}',
+      text: '${initial?['low_stock_limit'] ?? 5}',
     );
     final description = TextEditingController(
-      text: '${existing?['description'] ?? ''}',
+      text: '${initial?['description'] ?? ''}',
     );
     final details = TextEditingController(
-      text: '${existing?['details'] ?? ''}',
+      text: '${initial?['details'] ?? ''}',
     );
     final deliveryTime = TextEditingController(
-      text: '${existing?['delivery_time'] ?? ''}',
+      text: '${initial?['delivery_time'] ?? ''}',
     );
 
-    String type = '${existing?['type'] ?? 'stationery'}';
+    String type = '${initial?['type'] ?? 'stationery'}';
     if (!['stationery', 'gift'].contains(type)) type = 'stationery';
-    String supplierId = '${existing?['supplier_type']}' == 'supplier'
-        ? '${existing?['supplier_account_id'] ?? ''}'
+    String supplierId = '${initial?['supplier_type']}' == 'supplier'
+        ? '${initial?['supplier_account_id'] ?? ''}'
         : '';
     if (!suppliers.any((s) => '${s['id']}' == supplierId)) supplierId = '';
     final supplierShare = TextEditingController(
       text: supplierId.isEmpty
           ? '70'
-          : '${num.tryParse('${existing?['supplier_share_percent']}')?.round() ?? 70}',
+          : '${num.tryParse('${initial?['supplier_share_percent']}')?.round() ?? 70}',
     );
-    String? categoryId = '${existing?['category_id'] ?? ''}'.trim().isEmpty
+    String? categoryId = '${initial?['category_id'] ?? ''}'.trim().isEmpty
         ? null
-        : '${existing?['category_id']}';
+        : '${initial?['category_id']}';
     String? subcategoryId =
-        '${existing?['subcategory_id'] ?? ''}'.trim().isEmpty
+        '${initial?['subcategory_id'] ?? ''}'.trim().isEmpty
         ? null
-        : '${existing?['subcategory_id']}';
-    String status = '${existing?['status'] ?? 'published'}';
+        : '${initial?['subcategory_id']}';
+    String status = '${initial?['status'] ?? 'published'}';
     if (!['published', 'hidden', 'draft'].contains(status))
       status = 'published';
     const maxImages = 5;
     final images = <String>[
-      ...((existing?['images'] is List) ? existing!['images'] as List : const [])
+      ...((initial?['images'] is List) ? initial!['images'] as List : const [])
           .map((e) => '$e'.trim())
           .where((e) => e.isNotEmpty),
     ];
-    final legacyImage = '${existing?['image_path'] ?? ''}'.trim();
+    final legacyImage = '${initial?['image_path'] ?? ''}'.trim();
     if (legacyImage.isNotEmpty && !images.contains(legacyImage)) {
       images.insert(0, legacyImage);
     }
@@ -564,7 +582,13 @@ class _AdminStoreManagementScreenState
             subcategoryId = null;
           }
           return AlertDialog(
-            title: Text(existing == null ? 'إضافة منتج' : 'تعديل المنتج'),
+            title: Text(
+              draft != null
+                  ? 'راجع مادة المورّد'
+                  : existing == null
+                  ? 'إضافة منتج'
+                  : 'تعديل المنتج',
+            ),
             content: SizedBox(
               width: 650,
               child: SingleChildScrollView(
@@ -930,6 +954,11 @@ class _AdminStoreManagementScreenState
                           _snack('اكتب عدد القطع بالسيت (2 أو أكثر) وسعر السيت');
                           return;
                         }
+                        if (draft != null &&
+                            supplierId != '${draft['supplier_account_id']}') {
+                          _snack('خلّي المادة على نفس المورّد اللي اقترحها');
+                          return;
+                        }
                         final share = num.tryParse(supplierShare.text.trim()) ?? 0;
                         if (supplierId.isNotEmpty && (share <= 0 || share > 100)) {
                           _snack('نسبة المورّد لازم تكون بين 1 و100');
@@ -981,7 +1010,7 @@ class _AdminStoreManagementScreenState
                               .toIso8601String(),
                         });
                       },
-                child: const Text('حفظ'),
+                child: Text(draft == null ? 'حفظ' : 'موافق، ضيفها'),
               ),
             ],
           );
@@ -1003,7 +1032,20 @@ class _AdminStoreManagementScreenState
 
     if (result == null) return;
     try {
-      if (existing == null) {
+      if (draft != null) {
+        // The id comes from the proposal, so trying again never adds it twice.
+        final proposalId = '${draft['_proposal_id']}';
+        await client.from('products').upsert({
+          'id': 'PRD$proposalId',
+          ...result,
+          'created_at': DateTime.now().toUtc().toIso8601String(),
+        });
+        await widget.repository.adminReviewSupplierProposal(
+          proposalId,
+          approve: true,
+          productId: 'PRD$proposalId',
+        );
+      } else if (existing == null) {
         await client.from('products').insert({
           'id': _id('PRD'),
           ...result,
@@ -1016,7 +1058,11 @@ class _AdminStoreManagementScreenState
             .eq('id', '${existing['id']}');
       }
       await load();
-      _snack(existing == null ? 'تمت إضافة المنتج' : 'تم تحديث المنتج');
+      _snack(draft != null
+          ? 'انضافت للمتجر وبلّغنا المورّد'
+          : existing == null
+          ? 'تمت إضافة المنتج'
+          : 'تم تحديث المنتج');
     } catch (e) {
       _snack(deliveryTimeSaveError(e));
     }
