@@ -336,6 +336,7 @@ class _SupplierDetailsState extends State<_SupplierDetails> {
                   supplierId: supplierId,
                 ),
               )),
+              style: TextButton.styleFrom(foregroundColor: Colors.white),
               icon: const Icon(Icons.print_rounded),
               label: const Text('كشف حساب'),
             ),

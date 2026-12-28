@@ -145,7 +145,7 @@ Future<(DateTime, String)?> askSupplierClosure(
             const SizedBox(height: 10),
             Text(
               openOrders > 0
-                  ? 'المواد تختفي من المتجر وترجع وحدها. وانتبه: بعد $openOrders طلب ما متجهز، والإدارة تتواصل بخصوصه.'
+                  ? 'المواد تختفي من المتجر وترجع وحدها. وانتبه: بعدك ما مجهّز ${switch (openOrders) { 1 => 'طلب واحد', 2 => 'طلبين', <= 10 => '$openOrders طلبات', _ => '$openOrders طلب' }}. جهّزها قبل ما تسد لو بلّغ الإدارة.'
                   : 'المواد تختفي من المتجر وترجع وحدها بيوم الفتح.',
               style: TextStyle(fontSize: 13, height: 1.5,
                 fontWeight: openOrders > 0 ? FontWeight.w700 : FontWeight.w400,

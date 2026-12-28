@@ -171,7 +171,7 @@ http.Client mock() => MockClient((request) async {
     const st = ['assigned', 'assigned', 'accepted', 'out_for_delivery', 'delivered', 'delivered', 'delivered', 'completed'];
     body = [for (var i = 0; i < st.length; i++) {
       'id': 'O$i', 'order_number': 'AL-20$i', 'title': i.isEven ? 'ملزمة الثالث وزاريات' : 'دفتر سلك A4',
-      'kind': 'stationery', 'status': st[i], 'student_name': ['علي حسين', 'زهراء كريم', 'محمد جاسم', 'نور الهدى'][i % 4],
+      'kind': 'stationery', 'pickup_source_type': 'supplier', 'status': st[i], 'student_name': ['علي حسين', 'زهراء كريم', 'محمد جاسم', 'نور الهدى'][i % 4],
       'student_phone': '0770123456$i', 'qty': i == 0 ? 3 : 1, 'unit_price': 7000, 'total': 9000, 'delivery_fee': 2000,
       'courier_fee': 2000, 'delivery_area': i.isEven ? 'الكرادة' : 'المنصور', 'delivery_landmark': 'قرب جامع الرحمن',
       'checkout_group_id': 'G$i', 'created_at': '2026-12-2${i}T10:00:00Z', 'updated_at': now,
