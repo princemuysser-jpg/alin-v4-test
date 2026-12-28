@@ -12,6 +12,9 @@ import '../widgets/business_app_mark.dart';
 import '../widgets/business_brand.dart';
 import '../widgets/business_notification_bell.dart';
 import '../widgets/content_identity.dart';
+import '../data/store_image_uploader.dart';
+import 'supplier_proposal_screen.dart';
+import 'supplier_statement_screen.dart';
 
 /// The stationery supplier's page: orders to hand to the courier, their items
 /// and stock, and what the platform owes them.
@@ -41,6 +44,9 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
   String search = '';
   final Set<String> savingStock = {};
   final Set<String> savingOrders = {};
+
+  /// Null until database step 042 answers; the buttons stay hidden before that.
+  List<Map<String, dynamic>>? proposals;
   Timer? _timer;
 
   static num _n(dynamic v) => num.tryParse('${v ?? ''}') ?? 0;
@@ -106,6 +112,7 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
         loading = false;
         error = null;
       });
+      if (!quiet) unawaited(loadProposals());
     } catch (e) {
       if (!mounted || quiet) return;
       setState(() {
@@ -115,7 +122,44 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
     }
   }
 
-  void selectTab(String value) => setState(() => tab = value);
+  Future<void> loadProposals() async {
+    try {
+      final rows = await widget.repository.supplierProposals();
+      if (mounted) setState(() => proposals = rows);
+    } catch (_) {
+      // The rest of the page works without it.
+    }
+  }
+
+  Future<void> propose() async {
+    final sent = await Navigator.of(context).push<bool>(MaterialPageRoute(
+      builder: (_) => SupplierProposalScreen(
+        repository: widget.repository, supplierId: widget.account.id),
+    ));
+    if (sent != true || !mounted) return;
+    _say('وصلت للإدارة. من توافق تطلع بالمتجر ويوصلك إشعار');
+    await loadProposals();
+  }
+
+  Future<void> cancelProposal(Map<String, dynamic> p) async {
+    try {
+      await widget.repository.supplierCancelProposal('${p['id']}');
+      if (mounted) _say('سحبتها');
+    } catch (e) {
+      if (mounted) _say(supplierErrorText(e));
+    }
+    await loadProposals();
+  }
+
+  void openStatement() => Navigator.of(context).push(MaterialPageRoute<void>(
+    builder: (_) => SupplierStatementScreen(
+      repository: widget.repository, supplierName: widget.account.name),
+  ));
+
+  void selectTab(String value) {
+    setState(() => tab = value);
+    if (value == 'products' && proposals != null) unawaited(loadProposals());
+  }
 
   Future<void> setStock(Map<String, dynamic> p, num stock) async {
     final id = '${p['id']}';
@@ -156,15 +200,10 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
         _ => 'رجع للتجهيز',
       });
     } catch (e) {
-      if (mounted) _say(_errorText(e));
+      if (mounted) _say(supplierErrorText(e));
     } finally {
       if (mounted) setState(() => savingOrders.remove(id));
     }
-  }
-
-  static String _errorText(Object e) {
-    final match = RegExp(r'message: ([^,]+)').firstMatch('$e');
-    return match?.group(1) ?? '$e'.replaceFirst('Exception: ', '');
   }
 
   Future<void> reportUnavailable(Map<String, dynamic> o) async {
@@ -551,9 +590,16 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
               ContentStat('قليلة', n(products.where((p) =>
                 _n(p['stock']) > 0 && _n(p['stock']) <= _n(p['low_stock_limit'])).length)),
             ],
+            actionLabel: proposals == null ? null : 'اقترح مادة جديدة',
+            onAction: proposals == null ? null : propose,
             onRefresh: load,
           ),
           const SizedBox(height: 14),
+          if (proposals?.isNotEmpty ?? false) ...[
+            _title('موادي المقترحة', Icons.add_business_rounded),
+            _grid(proposals!.take(6).map(_proposalCard).toList(), wide),
+            const SizedBox(height: 8),
+          ],
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: TextField(
@@ -582,6 +628,9 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
               ContentStat('استلمت', m(_n(data['settled']))),
               ContentStat('البيعات', n(_n(data['sold_count']))),
             ],
+            actionLabel: proposals == null ? null : 'كشف حساب للطباعة',
+            actionIcon: Icons.print_rounded,
+            onAction: proposals == null ? null : openStatement,
             onRefresh: load,
           ),
           const SizedBox(height: 14),
@@ -757,6 +806,62 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
                     label: const Text('رجّعه للتجهيز'),
                   )),
           ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _proposalCard(Map<String, dynamic> p) {
+    final id = ContentIdentity.of(ContentSection.supplierProducts);
+    final status = '${p['status']}';
+    final note = '${p['admin_note'] ?? ''}'.trim();
+    final images = p['images'] is List ? p['images'] as List : const [];
+    final url = images.isEmpty ? '' : StoreImageUploader.publicUrl(
+      widget.repository.client, images.first, thumb: true);
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: id.accent.withValues(alpha: .18)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Container(
+              width: 52, height: 52,
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(color: id.soft, borderRadius: BorderRadius.circular(14)),
+              child: url.isEmpty
+                  ? Icon(Icons.inventory_2_rounded, color: id.accent)
+                  : Image.network(url, fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => Icon(Icons.inventory_2_rounded, color: id.accent)),
+            ),
+            const SizedBox(width: 11),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('${p['name']}', maxLines: 2, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+              Text('${money(p['price'])} • ${_n(p['stock']).round()} قطعة',
+                style: const TextStyle(fontSize: 12.5, color: BusinessBrand.muted)),
+            ])),
+            const SizedBox(width: 8),
+            ContentStatusPill(
+              status == 'approved' ? 'published' : status == 'rejected' ? 'rejected' : 'pending',
+              label: status == 'approved' ? 'انقبلت' : status == 'rejected' ? 'ما انقبلت' : 'تنتظر الإدارة',
+            ),
+          ]),
+          if (status == 'rejected' && note.isNotEmpty && note != 'null')
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text('السبب: $note', style: const TextStyle(fontSize: 13, color: Color(0xFFC43D45),
+                fontWeight: FontWeight.w700)),
+            ),
+          if (status == 'pending')
+            Align(alignment: AlignmentDirectional.centerStart, child: TextButton.icon(
+              onPressed: () => cancelProposal(p),
+              icon: const Icon(Icons.undo_rounded, size: 18),
+              label: const Text('اسحبها'),
+            )),
         ]),
       ),
     );
