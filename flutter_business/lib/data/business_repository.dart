@@ -300,7 +300,28 @@ class BusinessRepository {
     }
   }
 
+  /// A supplier is created as a library and then switched, until the account
+  /// edge functions know the supplier role.
   Future<Map<String, dynamic>> adminCreateAccount(Map<String, dynamic> payload) async {
+    if ('${payload['role']}' == 'supplier') {
+      final created = await _adminCreateAccount({...payload, 'role': 'library'});
+      final account = created['account'];
+      final id = account is Map ? '${account['id'] ?? ''}' : '${created['id'] ?? ''}';
+      if (id.isEmpty) throw Exception('انسوى الحساب بس ما تحول لمورّد، حوّله من تعديل الحساب');
+      await adminSetAccountSupplier(id, true);
+      return created;
+    }
+    return _adminCreateAccount(payload);
+  }
+
+  Future<void> adminSetAccountSupplier(String accountId, bool supplier) async {
+    await client.rpc('alin_admin_set_account_supplier', params: {
+      'p_account_id': accountId,
+      'p_supplier': supplier,
+    });
+  }
+
+  Future<Map<String, dynamic>> _adminCreateAccount(Map<String, dynamic> payload) async {
     final result = await client.functions.invoke('admin-create-account', body: payload).timeout(const Duration(seconds: 30));
     if (result.data is! Map) throw Exception('تعذر إنشاء الحساب');
     final map = Map<String, dynamic>.from(result.data as Map);
@@ -308,13 +329,65 @@ class BusinessRepository {
     return map;
   }
 
-  Future<Map<String, dynamic>> adminUpdateAccount(String accountId, Map<String, dynamic> changes) async {
+  Future<Map<String, dynamic>> adminUpdateAccount(String accountId, Map<String, dynamic> changes,
+      {String? currentRole}) async {
+    final wantsSupplier = '${changes['role']}' == 'supplier' ||
+        (changes['role'] == null && currentRole == 'supplier');
+    final wasSupplier = currentRole == 'supplier';
+    if (wantsSupplier || wasSupplier) {
+      // The edge function still validates against the library role.
+      if (wasSupplier) await adminSetAccountSupplier(accountId, false);
+      try {
+        final map = await _adminUpdateAccount(accountId, {
+          ...changes,
+          if (wantsSupplier) 'role': 'library',
+        });
+        if (wantsSupplier) await adminSetAccountSupplier(accountId, true);
+        return map;
+      } catch (_) {
+        if (wasSupplier) await adminSetAccountSupplier(accountId, true);
+        rethrow;
+      }
+    }
+    return _adminUpdateAccount(accountId, changes);
+  }
+
+  Future<Map<String, dynamic>> _adminUpdateAccount(String accountId, Map<String, dynamic> changes) async {
     final result = await client.functions.invoke('admin-update-account', body: {'account_id': accountId, ...changes}).timeout(const Duration(seconds: 30));
     if (result.data is! Map) throw Exception('تعذر تحديث الحساب');
     final map = Map<String, dynamic>.from(result.data as Map);
     if (result.status != 200 || map['ok'] != true) throw Exception('${map['error'] ?? 'تعذر تحديث الحساب'}');
     return map;
   }
+
+  Map<String, dynamic> _map(dynamic raw) =>
+      raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+
+  List<Map<String, dynamic>> _list(dynamic raw) => raw is List
+      ? raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+      : <Map<String, dynamic>>[];
+
+  Future<Map<String, dynamic>> supplierSummary() async =>
+      _map(await client.rpc('alin_supplier_summary'));
+
+  Future<void> supplierSetStock(String productId, num stock) async {
+    await client.rpc('alin_supplier_set_stock', params: {
+      'p_product_id': productId,
+      'p_stock': stock,
+    });
+  }
+
+  Future<List<Map<String, dynamic>>> adminSupplierBalances() async =>
+      _list(await client.rpc('alin_admin_supplier_balances'));
+
+  Future<Map<String, dynamic>> adminSupplierRows(String supplierId) async =>
+      _map(await client.rpc('alin_admin_supplier_rows', params: {'p_supplier_id': supplierId}));
+
+  Future<Map<String, dynamic>> adminSettleSupplier(String supplierId, {String? note}) async =>
+      _map(await client.rpc('alin_admin_settle_supplier', params: {
+        'p_supplier_id': supplierId,
+        'p_note': note,
+      }));
 
   Future<Map<String, dynamic>> adminAssignOrder(String orderId, {String? courierId, String? libraryId}) async {
     final raw = await client.rpc('alin_admin_assign_order_group', params: {

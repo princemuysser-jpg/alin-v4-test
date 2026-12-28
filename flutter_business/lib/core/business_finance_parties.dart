@@ -154,6 +154,7 @@ class BusinessFinanceParties {
     'library' => 'مكتبة',
     'courier' || 'delegate' => 'مندوب',
     'printer' => 'مطبعة',
+    'supplier' => 'مورّد',
     'accountant' => 'محاسب',
     'admin' => 'إدارة',
     _ => role,

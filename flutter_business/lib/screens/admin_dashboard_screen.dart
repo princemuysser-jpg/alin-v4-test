@@ -32,6 +32,7 @@ import '../widgets/grouped_order_receipt_card.dart';
 import 'business_order_details_screen.dart';
 import 'admin_booklets_screen.dart';
 import 'admin_finance_v2_screen.dart';
+import 'admin_suppliers_screen.dart';
 import 'admin_party_statement_screen.dart';
 import 'admin_store_management_screen.dart';
 import 'business_notifications_screen.dart';
@@ -1358,7 +1359,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   void _openStatement(Map<String, dynamic> account) => _openPage(
-    AdminPartyStatementScreen(repository: widget.repository, account: account),
+    '${account['role']}' == 'supplier'
+        ? AdminSuppliersScreen(repository: widget.repository, focusId: '${account['id']}')
+        : AdminPartyStatementScreen(repository: widget.repository, account: account),
   );
 
   Widget _finance() {
@@ -1691,7 +1694,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     final result = await _accountDialog(existing: account);
     if (result == null) return;
     try {
-      await widget.repository.adminUpdateAccount('${account['id']}', result);
+      await widget.repository.adminUpdateAccount('${account['id']}', result,
+          currentRole: '${account['role']}');
       await load();
       _snack('تم تحديث الحساب');
     } catch (e) {
@@ -1715,6 +1719,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       'library',
       'courier',
       'printer',
+      'supplier',
       'accountant',
     ].contains(role))
       role = 'teacher';
@@ -1756,6 +1761,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     DropdownMenuItem(value: 'library', child: Text('مكتبة')),
                     DropdownMenuItem(value: 'courier', child: Text('مندوب')),
                     DropdownMenuItem(value: 'printer', child: Text('مطبعة')),
+                    DropdownMenuItem(value: 'supplier', child: Text('مورّد قرطاسية')),
                     DropdownMenuItem(
                       value: 'accountant',
                       child: Text('حسابات'),

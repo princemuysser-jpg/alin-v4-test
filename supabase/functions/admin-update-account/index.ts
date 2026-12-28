@@ -13,7 +13,7 @@ import {
   requireSuperAdmin,
 } from '../_shared/admin.ts';
 
-const ALLOWED_ROLES = new Set(['admin', 'teacher', 'library', 'courier', 'accountant', 'printer']);
+const ALLOWED_ROLES = new Set(['admin', 'teacher', 'library', 'courier', 'accountant', 'printer', 'supplier']);
 
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders(req) });

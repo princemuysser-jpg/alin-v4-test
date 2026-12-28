@@ -154,6 +154,7 @@ class _AdminAccountsViewState extends State<AdminAccountsView> {
                     ('library', 'مكتبات'),
                     ('courier', 'مندوبين'),
                     ('printer', 'مطابع'),
+                    ('supplier', 'موردين'),
                     ('staff', 'الإدارة'),
                   ],
                   role,
@@ -211,10 +212,11 @@ class _AdminAccountsViewState extends State<AdminAccountsView> {
       'library' => 'المكتبات',
       'courier' || 'delegate' => 'المندوبون',
       'printer' => 'المطابع',
+      'supplier' => 'الموردون',
       'admin' || 'accountant' => 'الإدارة',
       _ => 'حسابات أخرى',
     };
-    const order = ['المدرسون', 'المكتبات', 'المندوبون', 'المطابع', 'الإدارة', 'حسابات أخرى'];
+    const order = ['المدرسون', 'المكتبات', 'المندوبون', 'المطابع', 'الموردون', 'الإدارة', 'حسابات أخرى'];
     final map = <String, List<Map<String, dynamic>>>{};
     for (final a in rows) {
       map.putIfAbsent(groupOf(a), () => []).add(a);
