@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../core/business_format.dart';
 import '../core/pack_pricing.dart';
+import '../core/supplier_closure.dart';
 import '../data/business_repository.dart';
+import '../data/business_supplier_repository.dart';
 import '../widgets/alin_receipt_template.dart';
 import '../widgets/business_brand.dart';
 import '../widgets/content_identity.dart';
+import '../widgets/supplier_closure_card.dart';
 import 'supplier_statement_screen.dart';
 
 /// Stationery suppliers: what each is owed for sold items, and settling it.
@@ -23,6 +26,7 @@ class AdminSuppliersScreen extends StatefulWidget {
 
 class _AdminSuppliersScreenState extends State<AdminSuppliersScreen> {
   List<Map<String, dynamic>> suppliers = [];
+  Map<String, SupplierClosure> closures = {};
   bool loading = true;
   String? error;
   bool _focused = false;
@@ -43,9 +47,18 @@ class _AdminSuppliersScreenState extends State<AdminSuppliersScreen> {
     });
     try {
       final rows = await widget.repository.adminSupplierBalances();
+      var closed = <String, SupplierClosure>{};
+      try {
+        closed = {
+          for (final c in await widget.repository.supplierClosures()) c.supplierId: c,
+        };
+      } catch (_) {
+        // Before database step 043.
+      }
       if (!mounted) return;
       setState(() {
         suppliers = rows;
+        closures = closed;
         loading = false;
       });
       final focus = widget.focusId;
@@ -129,9 +142,17 @@ class _AdminSuppliersScreenState extends State<AdminSuppliersScreen> {
                           ),
                           title: Text('${s['name'] ?? 'مورّد'}',
                             style: const TextStyle(fontWeight: FontWeight.w900)),
-                          subtitle: Text(
-                            '${s['products_count'] ?? 0} مادة • انباع ${s['sold_count'] ?? 0}'
-                            '${_n(s['pending_count']) > 0 ? ' • ${s['pending_count']} غير مسدد' : ''}'),
+                          subtitle: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${s['products_count'] ?? 0} مادة • انباع ${s['sold_count'] ?? 0}'
+                                '${_n(s['pending_count']) > 0 ? ' • ${s['pending_count']} غير مسدد' : ''}'),
+                              if (closures['${s['id']}'] case final c?)
+                                Text(c.label, style: const TextStyle(
+                                  color: Color(0xFFC43D45), fontWeight: FontWeight.w800)),
+                            ],
+                          ),
                           trailing: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             crossAxisAlignment: CrossAxisAlignment.end,
@@ -170,6 +191,9 @@ class _SupplierDetailsState extends State<_SupplierDetails> {
   List<Map<String, dynamic>> settlements = [];
   bool loading = true;
   bool busy = false;
+  bool closureReady = false;
+  bool savingClosure = false;
+  SupplierClosure? closure;
   String? error;
 
   static num _n(dynamic v) => num.tryParse('${v ?? ''}') ?? 0;
@@ -193,6 +217,7 @@ class _SupplierDetailsState extends State<_SupplierDetails> {
       error = null;
     });
     try {
+      loadClosure();
       final data = await widget.repository.adminSupplierRows(supplierId);
       if (!mounted) return;
       setState(() {
@@ -207,6 +232,39 @@ class _SupplierDetailsState extends State<_SupplierDetails> {
         error = '$e'.replaceFirst('Exception: ', '');
       });
     }
+  }
+
+  Future<void> loadClosure() async {
+    try {
+      final all = await widget.repository.supplierClosures();
+      if (!mounted) return;
+      setState(() {
+        closureReady = true;
+        closure = all.where((c) => c.supplierId == supplierId).firstOrNull;
+      });
+    } catch (_) {
+      // Before database step 043.
+    }
+  }
+
+  Future<void> closeShop() async {
+    final answer = await askSupplierClosure(context);
+    if (answer != null) await _setClosed(answer.$1, answer.$2);
+  }
+
+  Future<void> _setClosed(DateTime? reopenOn, [String note = '']) async {
+    setState(() => savingClosure = true);
+    String message;
+    try {
+      await widget.repository.supplierSetClosed(reopenOn, note: note, supplierId: supplierId);
+      await loadClosure();
+      message = reopenOn == null ? 'انفتح ورجعت موادّه للمتجر' : 'انسد وبلّغنا المورّد';
+    } catch (e) {
+      message = supplierErrorText(e);
+    }
+    if (!mounted) return;
+    setState(() => savingClosure = false);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
   num get pending => rows
@@ -278,6 +336,7 @@ class _SupplierDetailsState extends State<_SupplierDetails> {
                   supplierId: supplierId,
                 ),
               )),
+              style: TextButton.styleFrom(foregroundColor: Colors.white),
               icon: const Icon(Icons.print_rounded),
               label: const Text('كشف حساب'),
             ),
@@ -307,6 +366,9 @@ class _SupplierDetailsState extends State<_SupplierDetails> {
                     onRefresh: load,
                   ),
                   const SizedBox(height: 14),
+                  if (closureReady)
+                    SupplierClosureCard(closure: closure, busy: savingClosure, forManager: true,
+                      onClose: closeShop, onOpen: () => _setClosed(null)),
                   if (loading)
                     const Padding(padding: EdgeInsets.all(36),
                       child: Center(child: CircularProgressIndicator()))

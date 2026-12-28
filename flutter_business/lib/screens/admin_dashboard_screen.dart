@@ -94,7 +94,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   String receiptSearch = '';
   final TextEditingController receiptSearchController = TextEditingController();
   int unreadNotifications = 0;
-  int pendingProposals = 0;
   Timer? _notificationTimer;
   bool _notificationBusy = false;
 
@@ -169,7 +168,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         _dataStamp++;
       });
       orderRevision.value++;
-      unawaited(_loadProposalCount());
     } catch (e) {
       if (!mounted) return;
       if (quiet) {
@@ -179,18 +177,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       }
     } finally {
       if (mounted) setState(() => loading = false);
-    }
-  }
-
-  Future<void> _loadProposalCount() async {
-    if (widget.account.role != 'admin') return;
-    try {
-      final rows = await widget.repository.adminSupplierProposals();
-      if (mounted && rows.length != pendingProposals) {
-        setState(() => pendingProposals = rows.length);
-      }
-    } catch (_) {
-      // Before database step 042.
     }
   }
 
@@ -571,6 +557,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     final missing = grouped
         .where((o) => SupplierStop.anyUnavailable(BusinessOrderList.items(o)))
         .toList();
+    final closedShop = grouped
+        .where((o) => SupplierStop.anyClosed(BusinessOrderList.items(o)))
+        .toList();
 
     return [
       if (missing.isNotEmpty)
@@ -586,6 +575,20 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           detail: 'اتصل بالطالب قبل ما يتحرك المندوب',
           action: 'شوفها',
           onTap: () => _openOrderPage(missing.first),
+        ),
+      if (closedShop.isNotEmpty)
+        AdminHomeTask(
+          icon: Icons.lock_clock_rounded,
+          accent: BusinessBrand.danger,
+          title: _countLabel(
+            closedShop.length,
+            'طلب واحد عند مورّد مسدود',
+            'طلبين عند مورّد مسدود',
+            'طلبات عند مورّد مسدود',
+          ),
+          detail: 'اتصل بالمورّد لو بلّغ الطالب بالتأخير',
+          action: 'شوفها',
+          onTap: () => _openOrderPage(closedShop.first),
         ),
       if (waiting.isNotEmpty)
         AdminHomeTask(
@@ -620,22 +623,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           onTap: rejected.length == 1
               ? () => _openOrderPage(rejected.first)
               : () => _openOrders('rejected'),
-        ),
-      if (pendingProposals > 0)
-        AdminHomeTask(
-          icon: Icons.add_business_rounded,
-          accent: const Color(0xFF5E7A12),
-          title: _countLabel(
-            pendingProposals,
-            'مادة جديدة من مورّد',
-            'مادتين جداد من الموردين',
-            'مواد جديدة من الموردين',
-          ),
-          detail: 'راجعها ووافق حتى تطلع بالمتجر',
-          action: 'راجعها',
-          onTap: () => _openPage(
-            AdminStoreManagementScreen(repository: widget.repository),
-          ),
         ),
       if (cash > 0)
         AdminHomeTask(

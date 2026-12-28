@@ -15,7 +15,7 @@ class SupplierStopTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = stop.unavailable.isNotEmpty
+    final color = stop.unavailable.isNotEmpty || stop.reopenOn != null
         ? const Color(0xFFC43D45)
         : stop.allReady
         ? const Color(0xFF1B7F4B)

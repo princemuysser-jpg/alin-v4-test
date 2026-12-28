@@ -19,6 +19,19 @@ void main() {
     expect(stops.last.skip, isTrue);
   });
 
+  test('a closed shop is announced until everything is collected', () {
+    Map<String, dynamic> closed(String status, String? state) {
+      final r = row('1', 'دفتر', state, status: status);
+      (r[SupplierStop.field] as Map<String, dynamic>)['reopen_on'] = '2026-12-30';
+      return r;
+    }
+    expect(SupplierStop.of([closed('assigned', null)]).single.stateLabel, 'المحل مسدود، يفتح الأربعاء 12/30');
+    expect(SupplierStop.anyClosed([closed('assigned', null)]), isTrue);
+    expect(SupplierStop.anyClosed([closed('picked_up', 'ready')]), isFalse);
+    expect(SupplierStop.anyClosed([closed('assigned', 'unavailable')]), isFalse);
+    expect(SupplierStop.anyClosed([row('2', 'قلم', null)]), isFalse);
+  });
+
   test('cancelled items do not count', () {
     final items = [row('1', 'دفتر', 'ready'), row('2', 'قلم', 'unavailable', status: 'cancelled')];
     expect(SupplierStop.of(items).single.allReady, isTrue);
