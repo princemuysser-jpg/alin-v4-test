@@ -1,3 +1,5 @@
+import 'supplier_closure.dart';
+
 /// One supplier the courier must visit for a delivery, with what is ready.
 class SupplierStop {
   final String name;
@@ -9,6 +11,9 @@ class SupplierStop {
   final List<String> unavailable;
   final String note;
 
+  /// Set while the shop is closed.
+  final DateTime? reopenOn;
+
   const SupplierStop({
     required this.name,
     required this.phone,
@@ -18,6 +23,7 @@ class SupplierStop {
     required this.waiting,
     required this.unavailable,
     this.note = '',
+    this.reopenOn,
   });
 
   /// Key under which an order row carries its supplier details.
@@ -32,6 +38,8 @@ class SupplierStop {
 
   String get stateLabel => skip
       ? 'لا تروحله، المادة ما موجودة'
+      : reopenOn != null
+      ? 'المحل مسدود، يفتح ${SupplierClosure.dayLabel(reopenOn!)}'
       : unavailable.isNotEmpty
       ? 'بعض المواد ما موجودة'
       : allReady
@@ -63,6 +71,16 @@ class SupplierStop {
             .contains(_text(e['status'])),
   );
 
+  /// Something still has to be collected from a shop that is closed now.
+  static bool anyClosed(Iterable<Map<String, dynamic>> items) => items.any((e) {
+    final info = e[field];
+    return info is Map &&
+        _text(info['reopen_on']).isNotEmpty &&
+        info['supplier_status'] != 'unavailable' &&
+        const {'new', 'pending_admin', 'assigned', 'accepted', 'processing', 'ready'}
+            .contains(_text(e['status']));
+  });
+
   static List<SupplierStop> of(Iterable<Map<String, dynamic>> items) {
     final groups = <String, List<Map<String, dynamic>>>{};
     for (final item in items) {
@@ -89,6 +107,7 @@ class SupplierStop {
         ready: titles('ready'),
         waiting: titles(null),
         unavailable: titles('unavailable'),
+        reopenOn: DateTime.tryParse(_text(first['reopen_on'])),
         note: rows.map((r) => _text(r['supplier_note'])).where((e) => e.isNotEmpty).join('، '),
       );
     }).toList();
