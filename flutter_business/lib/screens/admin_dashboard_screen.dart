@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/business_order_chime.dart';
+import '../core/supplier_stops.dart';
+import '../data/business_supplier_repository.dart';
 import '../data/business_repository.dart';
 import '../core/business_dashboard_insights.dart';
 import '../core/business_format.dart';
@@ -150,10 +152,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         widget.repository.adminSettlements(),
         _loadFinanceOverview(),
       ]);
+      final nextOrders = (values[1] as List).cast<Map<String, dynamic>>();
+      await widget.repository.attachSupplierInfo(nextOrders);
       if (!mounted) return;
       setState(() {
         summary = Map<String, dynamic>.from(values[0] as Map);
-        orders = (values[1] as List).cast<Map<String, dynamic>>();
+        orders = nextOrders;
         accounts = (values[2] as List).cast<Map<String, dynamic>>();
         couriers = (values[3] as List).cast<Map<String, dynamic>>();
         booklets = (values[4] as List).cast<Map<String, dynamic>>();
@@ -549,7 +553,25 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     final low = BusinessDashboardInsights.lowStock(products);
     final cash = _financeValue(const ['collector_remaining']) ?? 0;
 
+    final missing = grouped
+        .where((o) => SupplierStop.anyUnavailable(BusinessOrderList.items(o)))
+        .toList();
+
     return [
+      if (missing.isNotEmpty)
+        AdminHomeTask(
+          icon: Icons.phone_in_talk_rounded,
+          accent: BusinessBrand.danger,
+          title: _countLabel(
+            missing.length,
+            'طلب واحد بيه مادة ما موجودة عند المورّد',
+            'طلبين بيها مواد ما موجودة عند المورّد',
+            'طلبات بيها مواد ما موجودة عند المورّد',
+          ),
+          detail: 'اتصل بالطالب قبل ما يتحرك المندوب',
+          action: 'شوفها',
+          onTap: () => _openOrderPage(missing.first),
+        ),
       if (waiting.isNotEmpty)
         AdminHomeTask(
           icon: Icons.delivery_dining_rounded,

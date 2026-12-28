@@ -11,7 +11,15 @@ import '../screens/business_notifications_screen.dart';
 class BusinessNotificationBell extends StatefulWidget {
   final BusinessRepository repository;
 
-  const BusinessNotificationBell({super.key, required this.repository});
+  final VoidCallback? onOpenOrder;
+  final Color? color;
+
+  const BusinessNotificationBell({
+    super.key,
+    required this.repository,
+    this.onOpenOrder,
+    this.color,
+  });
 
   @override
   State<BusinessNotificationBell> createState() => _BusinessNotificationBellState();
@@ -58,7 +66,10 @@ class _BusinessNotificationBellState extends State<BusinessNotificationBell> {
   Future<void> open() async {
     await Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => BusinessNotificationsScreen(repository: widget.repository),
+        builder: (_) => BusinessNotificationsScreen(
+          repository: widget.repository,
+          onOpenOrder: widget.onOpenOrder,
+        ),
       ),
     );
     await refresh();
@@ -68,6 +79,7 @@ class _BusinessNotificationBellState extends State<BusinessNotificationBell> {
   Widget build(BuildContext context) {
     return IconButton(
       tooltip: 'الإشعارات',
+      color: widget.color,
       onPressed: open,
       icon: Stack(
         clipBehavior: Clip.none,

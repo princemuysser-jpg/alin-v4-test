@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import '../core/business_format.dart';
 import '../core/business_order_flow.dart';
 import '../core/business_order_list.dart';
+import '../core/supplier_stops.dart';
 import 'business_brand.dart';
 import 'order_status_chip.dart';
+import 'supplier_stop_tile.dart';
 
 /// Everything the manager needs to move one order forward.
 class AdminOrderPanel extends StatelessWidget {
@@ -100,6 +102,11 @@ class AdminOrderPanel extends StatelessWidget {
         else
           _closedNotice(status, reason),
         gap,
+        if (open)
+          for (final stop in SupplierStop.of(BusinessOrderList.items(order))) ...[
+            SupplierStopTile(stop: stop, forManager: true),
+            const SizedBox(height: 8),
+          ],
         if (step != null) ...[
           SizedBox(
             height: 50,

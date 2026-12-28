@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../core/business_format.dart';
 import '../core/pack_pricing.dart';
 import '../data/business_repository.dart';
+import '../data/business_supplier_repository.dart';
 import '../models/business_account.dart';
 import '../widgets/alin_receipt_template.dart';
 import '../widgets/business_app_mark.dart';
@@ -39,6 +40,7 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
   String? error;
   String search = '';
   final Set<String> savingStock = {};
+  final Set<String> savingOrders = {};
   Timer? _timer;
 
   static num _n(dynamic v) => num.tryParse('${v ?? ''}') ?? 0;
@@ -52,7 +54,18 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
   }
 
   List<Map<String, dynamic>> get openOrders => _list('open_orders');
+  List<Map<String, dynamic>> get toPrepare => openOrders.where(_waiting).toList();
   List<Map<String, dynamic>> get products => _list('products');
+
+  static String _mark(Map<String, dynamic> o) {
+    final v = '${o['supplier_status'] ?? ''}';
+    return v == 'null' ? '' : v;
+  }
+
+  static bool _taken(Map<String, dynamic> o) =>
+      const {'picked_up', 'out_for_delivery'}.contains('${o['status']}');
+
+  static bool _waiting(Map<String, dynamic> o) => !_taken(o) && _mark(o).isEmpty;
   List<Map<String, dynamic>> get rows => _list('rows');
   List<Map<String, dynamic>> get settlements => _list('settlements');
 
@@ -117,6 +130,87 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
     } finally {
       if (mounted) setState(() => savingStock.remove(id));
     }
+  }
+
+  void _say(String text) => ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(text)));
+
+  Future<void> markOrder(
+    Map<String, dynamic> o,
+    String? status, {
+    bool stopProduct = true,
+    String note = '',
+  }) async {
+    final id = '${o['id']}';
+    if (savingOrders.contains(id)) return;
+    setState(() => savingOrders.add(id));
+    try {
+      await widget.repository.supplierSetOrderStatus(id, status,
+        stopProduct: stopProduct, note: note);
+      await load(quiet: true);
+      if (!mounted) return;
+      _say(switch (status) {
+        'ready' => 'تمام، انعرف إنه جاهز',
+        'unavailable' => 'بلّغنا الإدارة، راح يحچون ويا الطالب',
+        _ => 'رجع للتجهيز',
+      });
+    } catch (e) {
+      if (mounted) _say(_errorText(e));
+    } finally {
+      if (mounted) setState(() => savingOrders.remove(id));
+    }
+  }
+
+  static String _errorText(Object e) {
+    final match = RegExp(r'message: ([^,]+)').firstMatch('$e');
+    return match?.group(1) ?? '$e'.replaceFirst('Exception: ', '');
+  }
+
+  Future<void> reportUnavailable(Map<String, dynamic> o) async {
+    final c = TextEditingController();
+    var stop = true;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dc) => StatefulBuilder(builder: (dc, set) => AlertDialog(
+        title: const Text('المادة ما موجودة عندك؟'),
+        content: SingleChildScrollView(child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('${o['title'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 4),
+            const Text('نبلّغ الإدارة هسه حتى تتصل بالطالب.'),
+            const SizedBox(height: 12),
+            TextField(
+              controller: c,
+              decoration: const InputDecoration(
+                labelText: 'ملاحظة (اختياري)',
+                hintText: 'مثلاً: عندي لون ثاني',
+              ),
+            ),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              value: stop,
+              onChanged: (v) => set(() => stop = v ?? true),
+              title: const Text('خلصت، وقّف بيعها بالمتجر'),
+            ),
+          ],
+        )),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dc, false), child: const Text('رجوع')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFC43D45)),
+            onPressed: () => Navigator.pop(dc, true),
+            child: const Text('بلّغ الإدارة'),
+          ),
+        ],
+      )),
+    );
+    final note = c.text;
+    WidgetsBinding.instance.addPostFrameCallback((_) => c.dispose());
+    if (ok == true) await markOrder(o, 'unavailable', stopProduct: stop, note: note);
   }
 
   Future<void> editStock(Map<String, dynamic> p) async {
@@ -199,7 +293,8 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
             Text(widget.account.name, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w400)),
           ]),
           actions: [
-            BusinessNotificationBell(repository: widget.repository),
+            BusinessNotificationBell(repository: widget.repository,
+              onOpenOrder: () => selectTab('orders')),
             IconButton(onPressed: load, icon: const Icon(Icons.refresh_rounded)),
             PopupMenuButton<String>(
               onSelected: (v) {
@@ -253,8 +348,8 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
             selectedIcon: Icon(Icons.dashboard_rounded), label: 'الرئيسية'),
           NavigationDestination(
             icon: Badge(
-              isLabelVisible: openOrders.isNotEmpty,
-              label: Text('${openOrders.length}'),
+              isLabelVisible: toPrepare.isNotEmpty,
+              label: Text('${toPrepare.length}'),
               backgroundColor: ContentIdentity.alinOrange,
               child: const Icon(Icons.local_shipping_outlined),
             ),
@@ -307,11 +402,13 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
               const SizedBox(width: 9),
               Expanded(child: Text(widget.account.name, overflow: TextOverflow.ellipsis,
                 style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900))),
+              BusinessNotificationBell(repository: widget.repository, color: Colors.white,
+                onOpenOrder: () => selectTab('orders')),
             ]),
           ),
           const SizedBox(height: 22),
           _sideTab('home', 'الرئيسية'),
-          _sideTab('orders', 'طلبات للتجهيز', badge: openOrders.length),
+          _sideTab('orders', 'طلبات للتجهيز', badge: toPrepare.length),
           _sideTab('products', 'موادي'),
           _sideTab('account', 'حسابي'),
         ])),
@@ -410,14 +507,35 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
           ContentHero(
             section: ContentSection.supplierOrders,
             tagline: 'جهّزها، والمندوب يمر ياخذها منك',
-            stats: [ContentStat('للتجهيز', n(openOrders.length)),
-              ContentStat('قطعة', n(openOrders.fold<num>(0, (s, o) => s + orderPieces(o))))],
+            stats: [
+              ContentStat('للتجهيز', n(toPrepare.length)),
+              ContentStat('قطعة', n(toPrepare.fold<num>(0, (s, o) => s + orderPieces(o)))),
+              ContentStat('جاهز', n(openOrders.where((o) => !_taken(o) && _mark(o) == 'ready').length)),
+            ],
             onRefresh: load,
           ),
           const SizedBox(height: 14),
           if (status.isNotEmpty) ...status
           else if (openOrders.isEmpty) _empty('ماكو طلبات عليك هسه')
-          else _grid(openOrders.map(_orderCard).toList(), wide),
+          else ...[
+            if (toPrepare.isNotEmpty) ...[
+              _title('لازم تجهّزها', Icons.inventory_rounded),
+              _grid(toPrepare.map(_orderCard).toList(), wide),
+              const SizedBox(height: 8),
+            ],
+            for (final (title, icon, list) in [
+              ('تنتظر الإدارة', Icons.phone_in_talk_rounded,
+                openOrders.where((o) => !_taken(o) && _mark(o) == 'unavailable')),
+              ('جاهزة، المندوب يمر عليها', Icons.check_circle_rounded,
+                openOrders.where((o) => !_taken(o) && _mark(o) == 'ready')),
+              ('عند المندوب', Icons.local_shipping_rounded, openOrders.where(_taken)),
+            ])
+              if (list.isNotEmpty) ...[
+                _title(title, icon),
+                _grid(list.map(_orderCard).toList(), wide),
+                const SizedBox(height: 8),
+              ],
+          ],
         ];
       case 'products':
         final q = search.trim();
@@ -494,7 +612,7 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
             title: 'هلا ${widget.account.name}',
             tagline: 'بضاعتك بالمتجر وحقك من كل بيعة',
             stats: [
-              ContentStat('للتجهيز', n(openOrders.length), onTap: () => selectTab('orders')),
+              ContentStat('للتجهيز', n(toPrepare.length), onTap: () => selectTab('orders')),
               ContentStat('باقيلك', m(pending), onTap: () => selectTab('account')),
               ContentStat('انباع', n(_n(data['sold_count'])), onTap: () => selectTab('account')),
             ],
@@ -527,7 +645,8 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
             const SizedBox(height: 16),
             _title('آخر الطلبات', Icons.bolt_rounded),
             if (openOrders.isEmpty) _empty('ماكو طلبات عليك هسه')
-            else _grid(openOrders.take(4).map(_orderCard).toList(), wide),
+            else _grid([...toPrepare, ...openOrders.where((o) => !_waiting(o))]
+                .take(4).map(_orderCard).toList(), wide),
           ],
         ];
     }
@@ -561,7 +680,10 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
   Widget _orderCard(Map<String, dynamic> o) {
     final id = ContentIdentity.of(ContentSection.supplierOrders);
     final status = '${o['status']}';
-    final taken = const {'picked_up', 'out_for_delivery'}.contains(status);
+    final taken = _taken(o);
+    final mark = taken ? '' : _mark(o);
+    final note = '${o['supplier_note'] ?? ''}'.trim();
+    final saving = savingOrders.contains('${o['id']}');
     final variant = '${o['product_variant_name'] ?? ''}'.trim();
     final courier = '${o['courier_name'] ?? ''}'.trim();
     return Card(
@@ -572,7 +694,7 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
       ),
       child: Padding(
         padding: const EdgeInsets.all(13),
-        child: Row(children: [
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Row(children: [
           Container(
             width: 52, height: 52,
             decoration: BoxDecoration(color: id.soft, borderRadius: BorderRadius.circular(14)),
@@ -594,7 +716,47 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
               Text('المندوب: $courier', style: const TextStyle(fontSize: 12.5)),
           ])),
           const SizedBox(width: 8),
-          ContentStatusPill(taken ? 'published' : 'pending', label: _stage(status)),
+          ContentStatusPill(
+            taken || mark == 'ready' ? 'published' : mark == 'unavailable' ? 'rejected' : 'pending',
+            label: mark == 'ready' ? 'جهّزته' : mark == 'unavailable' ? 'ما موجود' : _stage(status),
+          ),
+        ]),
+          if (mark == 'unavailable') Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text('الإدارة تتصل بالطالب${note.isEmpty || note == 'null' ? '' : ' • $note'}',
+              style: const TextStyle(fontSize: 13, color: Color(0xFFC43D45), fontWeight: FontWeight.w700)),
+          ),
+          if (!taken) Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: saving
+                ? const Center(child: SizedBox(width: 26, height: 26,
+                    child: CircularProgressIndicator(strokeWidth: 2.5)))
+                : mark.isEmpty
+                ? Row(children: [
+                    Expanded(flex: 3, child: FilledButton.icon(
+                      onPressed: () => markOrder(o, 'ready'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF1B7F4B), foregroundColor: Colors.white,
+                        minimumSize: const Size.fromHeight(46)),
+                      icon: const Icon(Icons.check_rounded, size: 20),
+                      label: const Text('جهّزته', maxLines: 1),
+                    )),
+                    const SizedBox(width: 8),
+                    Expanded(flex: 3, child: OutlinedButton(
+                      onPressed: () => reportUnavailable(o),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFFC43D45),
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        minimumSize: const Size.fromHeight(46)),
+                      child: const FittedBox(child: Text('ما موجود عندي', maxLines: 1)),
+                    )),
+                  ])
+                : Align(alignment: AlignmentDirectional.centerStart, child: TextButton.icon(
+                    onPressed: () => markOrder(o, null),
+                    icon: const Icon(Icons.undo_rounded, size: 18),
+                    label: const Text('رجّعه للتجهيز'),
+                  )),
+          ),
         ]),
       ),
     );
