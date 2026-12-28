@@ -39,6 +39,9 @@ enum ContentSection {
   libraryWork,
   libraryReady,
   libraryDone,
+  supplierHome,
+  supplierOrders,
+  supplierProducts,
 }
 
 class ContentIdentity {
@@ -318,6 +321,31 @@ class ContentIdentity {
       deep: Color(0xFF14532D),
       accent: Color(0xFF16A34A),
       soft: Color(0xFFDCFCE7),
+    ),
+    // Stationery supplier portal: olive home, orange orders, teal stock.
+    ContentSection.supplierHome => const ContentIdentity(
+      title: 'الموردون',
+      tagline: 'بضاعتك بالمتجر وحقك من كل بيعة',
+      icon: Icons.storefront_rounded,
+      deep: Color(0xFF3B450C),
+      accent: Color(0xFF7C9A12),
+      soft: Color(0xFFF1F7D9),
+    ),
+    ContentSection.supplierOrders => const ContentIdentity(
+      title: 'طلبات للتجهيز',
+      tagline: 'المندوب يمر ياخذها منك',
+      icon: Icons.local_shipping_rounded,
+      deep: Color(0xFF7C2D12),
+      accent: Color(0xFFEA580C),
+      soft: Color(0xFFFFEDD5),
+    ),
+    ContentSection.supplierProducts => const ContentIdentity(
+      title: 'موادي',
+      tagline: 'موادك بالمتجر ومخزونها',
+      icon: Icons.inventory_2_rounded,
+      deep: Color(0xFF115E59),
+      accent: Color(0xFF14B8A6),
+      soft: Color(0xFFCCFBF1),
     ),
   };
 

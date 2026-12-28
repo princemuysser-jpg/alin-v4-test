@@ -9,6 +9,7 @@ import '../screens/admin_branding_screen.dart';
 import '../screens/admin_coupons_screen.dart';
 import '../screens/admin_courier_hub_screen.dart';
 import '../screens/admin_delivery_pricing_screen.dart';
+import '../screens/admin_suppliers_screen.dart';
 import '../screens/admin_finance_v2_screen.dart';
 import '../screens/admin_growth_controls_screen.dart';
 import '../screens/admin_reports_screen.dart';
@@ -315,6 +316,14 @@ class _BusinessRoleNavigationDrawerState
             subtitle: 'الذمم والتسويات والأرباح',
             section: ContentSection.financeAdvanced,
             page: AdminFinanceV2Screen(repository: repository),
+          ),
+          _routeTile(
+            context,
+            icon: Icons.storefront_rounded,
+            title: 'حسابات الموردين',
+            subtitle: 'حق موردي القرطاسية وتسويتهم',
+            section: ContentSection.supplierHome,
+            page: AdminSuppliersScreen(repository: repository),
           ),
         ],
       ),
@@ -1017,6 +1026,13 @@ class AdminDesktopNavigationSidebar extends StatelessWidget {
                         'المالية والتسويات المتقدمة',
                         AdminFinanceV2Screen(repository: repository),
                         section: ContentSection.financeAdvanced,
+                      ),
+                      _routeItem(
+                        context,
+                        Icons.storefront_rounded,
+                        'حسابات الموردين',
+                        AdminSuppliersScreen(repository: repository),
+                        section: ContentSection.supplierHome,
                       ),
                     ],
                   ),

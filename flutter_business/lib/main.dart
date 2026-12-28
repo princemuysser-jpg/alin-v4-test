@@ -15,6 +15,7 @@ import 'core/business_notification_service.dart';
 import 'core/business_notification_signal.dart';
 import 'data/business_repository.dart';
 import 'models/business_account.dart';
+import 'screens/supplier_dashboard_screen.dart';
 import 'screens/admin_dashboard_screen.dart';
 import 'screens/business_order_details_screen.dart';
 import 'screens/courier_dashboard_screen.dart';
@@ -266,6 +267,13 @@ class _BusinessGateState extends State<BusinessGate> {
         );
       case 'library':
         page = LibraryDashboardScreen(
+          key: pageKey,
+          repository: repository,
+          account: account!,
+          onLogout: _logout,
+        );
+      case 'supplier':
+        page = SupplierDashboardScreen(
           key: pageKey,
           repository: repository,
           account: account!,

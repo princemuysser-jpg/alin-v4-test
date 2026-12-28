@@ -118,6 +118,7 @@ class _AdminQuickActionsButtonState extends State<AdminQuickActionsButton> {
                   DropdownMenuItem(value: 'library', child: Text('مكتبة')),
                   DropdownMenuItem(value: 'courier', child: Text('مندوب')),
                   DropdownMenuItem(value: 'printer', child: Text('مطبعة')),
+                  DropdownMenuItem(value: 'supplier', child: Text('مورّد قرطاسية')),
                   DropdownMenuItem(value: 'accountant', child: Text('حسابات')),
                 ],
                 onChanged: (value) {

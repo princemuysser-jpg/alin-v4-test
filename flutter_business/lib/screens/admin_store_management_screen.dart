@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 import '../widgets/delivery_time_field.dart';
 import '../core/business_format.dart';
@@ -63,6 +64,7 @@ class _AdminStoreManagementScreenState
   List<Map<String, dynamic>> products = [];
   List<Map<String, dynamic>> categories = [];
   List<Map<String, dynamic>> subcategories = [];
+  List<Map<String, dynamic>> suppliers = [];
   List<Map<String, dynamic>> banners = [];
 
   SupabaseClient get client => widget.repository.client;
@@ -117,11 +119,27 @@ class _AdminStoreManagementScreenState
         subcategories = (values[2] as List).cast<Map<String, dynamic>>();
         banners = (values[3] as List).cast<Map<String, dynamic>>();
       });
+      unawaited(_loadSuppliers());
     } catch (e) {
       if (!mounted) return;
       setState(() => error = '$e'.replaceFirst('Exception: ', ''));
     } finally {
       if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Future<void> _loadSuppliers() async {
+    try {
+      final raw = await client
+          .from('accounts')
+          .select('id,name,status')
+          .eq('role', 'supplier')
+          .isFilter('deleted_at', null)
+          .order('name');
+      if (!mounted) return;
+      setState(() => suppliers = (raw as List).cast<Map<String, dynamic>>());
+    } catch (_) {
+      // Before database step 038 there are no supplier accounts.
     }
   }
 
@@ -472,6 +490,15 @@ class _AdminStoreManagementScreenState
 
     String type = '${existing?['type'] ?? 'stationery'}';
     if (!['stationery', 'gift'].contains(type)) type = 'stationery';
+    String supplierId = '${existing?['supplier_type']}' == 'supplier'
+        ? '${existing?['supplier_account_id'] ?? ''}'
+        : '';
+    if (!suppliers.any((s) => '${s['id']}' == supplierId)) supplierId = '';
+    final supplierShare = TextEditingController(
+      text: supplierId.isEmpty
+          ? '70'
+          : '${num.tryParse('${existing?['supplier_share_percent']}')?.round() ?? 70}',
+    );
     String? categoryId = '${existing?['category_id'] ?? ''}'.trim().isEmpty
         ? null
         : '${existing?['category_id']}';
@@ -667,6 +694,46 @@ class _AdminStoreManagementScreenState
                     ),
                     const SizedBox(height: 10),
                     DeliveryTimeField(controller: deliveryTime),
+                    const SizedBox(height: 10),
+                    DropdownButtonFormField<String>(
+                      initialValue: supplierId,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'المورّد (البضاعة عند منو؟)',
+                        helperText: 'إذا البضاعة عند مورّد، حقه ينحسب لحاله من كل بيعة',
+                      ),
+                      items: [
+                        const DropdownMenuItem(value: '', child: Text('منصة آلين (البضاعة عندي)')),
+                        for (final s in suppliers)
+                          DropdownMenuItem(value: '${s['id']}', child: Text('${s['name']}')),
+                      ],
+                      onChanged: (v) => setLocal(() => supplierId = v ?? ''),
+                    ),
+                    if (supplierId.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: supplierShare,
+                        keyboardType: TextInputType.number,
+                        onChanged: (_) => setLocal(() {}),
+                        decoration: InputDecoration(
+                          labelText: 'نسبة المورّد من سعر البيع %',
+                          suffixText: '%',
+                          helperText: () {
+                            final pct = num.tryParse(supplierShare.text.trim()) ?? 0;
+                            final sale = _n(salePrice.text) > 0 ? _n(salePrice.text) : _n(price.text);
+                            if (sale <= 0 || pct <= 0) return null;
+                            final his = (sale * pct / 100).round();
+                            return 'من كل قطعة: المورّد ياخذ $his وانت ${(sale - his).round()}';
+                          }(),
+                        ),
+                      ),
+                    ],
+                    if (suppliers.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 4),
+                        child: Text('حتى تربط مادة بمورّد، سوّي حساب نوعه «مورّد قرطاسية».',
+                          style: TextStyle(fontSize: 12, color: Color(0xFF667085))),
+                      ),
                     const SizedBox(height: 6),
                     DropdownButtonFormField<String>(
                       initialValue: status,
@@ -775,6 +842,11 @@ class _AdminStoreManagementScreenState
                           _snack('اكتب اسم المنتج وسعراً صحيحاً');
                           return;
                         }
+                        final share = num.tryParse(supplierShare.text.trim()) ?? 0;
+                        if (supplierId.isNotEmpty && (share <= 0 || share > 100)) {
+                          _snack('نسبة المورّد لازم تكون بين 1 و100');
+                          return;
+                        }
                         final category = categoryId == null
                             ? null
                             : categories
@@ -802,6 +874,18 @@ class _AdminStoreManagementScreenState
                           'image_path': images.isEmpty ? null : images.first,
                           'images': List<String>.of(images),
                           'status': status,
+                          if (supplierId.isNotEmpty) ...{
+                            'supplier_type': 'supplier',
+                            'supplier_account_id': supplierId,
+                            'supplier_share_percent': share,
+                            'platform_share_percent': 100 - share,
+                          } else if (suppliers.isNotEmpty ||
+                              '${existing?['supplier_type']}' == 'supplier') ...{
+                            'supplier_type': 'platform',
+                            'supplier_account_id': null,
+                            'supplier_share_percent': 0,
+                            'platform_share_percent': 100,
+                          },
                           'updated_at': DateTime.now()
                               .toUtc()
                               .toIso8601String(),
@@ -823,6 +907,7 @@ class _AdminStoreManagementScreenState
     description.dispose();
     details.dispose();
     deliveryTime.dispose();
+    supplierShare.dispose();
 
     if (result == null) return;
     try {
@@ -847,7 +932,7 @@ class _AdminStoreManagementScreenState
 
   Future<List<dynamic>> _products() async {
     const columns =
-        'id,name,title,type,category,category_id,subcategory_id,price,sale_price,stock,low_stock_limit,description,details,image_path,images,status,deleted_at,created_at,updated_at';
+        'id,name,title,type,category,category_id,subcategory_id,price,sale_price,stock,low_stock_limit,description,details,image_path,images,status,deleted_at,created_at,updated_at,supplier_type,supplier_account_id,supplier_share_percent,supplier_name';
     Future<List<dynamic>> read(String select) async => await client
         .from('products')
         .select(select)

@@ -45,6 +45,7 @@ class BusinessAccount {
         'teacher' => 'المدرس',
         'library' => 'المكتبة',
         'printer' => 'المطبعة',
+        'supplier' => 'المورّد',
         'courier' => 'المندوب',
         _ => role,
       };
@@ -55,6 +56,7 @@ class BusinessAccount {
         'teacher',
         'library',
         'printer',
+        'supplier',
         'courier',
       }.contains(role);
 }
