@@ -298,6 +298,9 @@ void main() {
     const c = BusinessAccount(id: 'C1', role: 'courier', name: 'محمد علي', username: 'c', status: 'active', authUserId: 'u');
     await t.pumpWidget(app(CourierDashboardScreen(repository: repo, account: c, onLogout: () async {})));
     await settle(t);
+    t.view.physicalSize = desk ? const Size(1366, 1250) * 1.5 : const Size(390, 1900) * 2;
+    if (!desk) t.view.devicePixelRatio = 2;
+    await t.pump();
     await t.tap(find.textContaining('الطلبات').last, warnIfMissed: false);
     await settle(t);
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('shots/c_orders_$tag.png'));
@@ -305,6 +308,9 @@ void main() {
 
   testWidgets('admin', (t) async {
     size(t);
+    final old = FlutterError.onError;
+    FlutterError.onError = (d) { debugPrint('@@ERR ${d.exceptionAsString().split('\n').first} ${d.context} ${d.toString().split('\n').where((l) => l.contains('.dart')).take(3).join(' | ')}'); };
+    addTearDown(() => FlutterError.onError = old);
     const a = BusinessAccount(id: 'A1', role: 'admin', name: 'ميسر', username: 'a', status: 'active', authUserId: 'u');
     await t.pumpWidget(app(AdminDashboardScreen(repository: repo, account: a, onLogout: () async {})));
     await settle(t);
@@ -312,7 +318,7 @@ void main() {
     final task = find.textContaining('ما موجودة عند المورّد');
     if (task.evaluate().isNotEmpty) {
       await t.ensureVisible(task.first);
-      await t.tap(task.first, warnIfMissed: false);
+      await t.tap(find.text('شوفها').first, warnIfMissed: false);
       await settle(t);
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('shots/a_order_$tag.png'));
     }

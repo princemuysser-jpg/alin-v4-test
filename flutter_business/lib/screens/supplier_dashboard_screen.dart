@@ -523,10 +523,18 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
               _grid(toPrepare.map(_orderCard).toList(), wide),
               const SizedBox(height: 8),
             ],
-            if (openOrders.any((o) => !_waiting(o))) ...[
-              _title('جاهزة وعند المندوب', Icons.check_circle_rounded),
-              _grid(openOrders.where((o) => !_waiting(o)).map(_orderCard).toList(), wide),
-            ],
+            for (final (title, icon, list) in [
+              ('تنتظر الإدارة', Icons.phone_in_talk_rounded,
+                openOrders.where((o) => !_taken(o) && _mark(o) == 'unavailable')),
+              ('جاهزة، المندوب يمر عليها', Icons.check_circle_rounded,
+                openOrders.where((o) => !_taken(o) && _mark(o) == 'ready')),
+              ('عند المندوب', Icons.local_shipping_rounded, openOrders.where(_taken)),
+            ])
+              if (list.isNotEmpty) ...[
+                _title(title, icon),
+                _grid(list.map(_orderCard).toList(), wide),
+                const SizedBox(height: 8),
+              ],
           ],
         ];
       case 'products':
