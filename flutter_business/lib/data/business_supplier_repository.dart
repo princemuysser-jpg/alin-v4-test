@@ -30,7 +30,8 @@ extension BusinessSupplierRepository on BusinessRepository {
     final ids = orders
         .where((o) => !const {'completed', 'delivered', 'cancelled', 'canceled', 'rejected'}
             .contains('${o['status']}'))
-        .where((o) => !const {'booklet', 'course'}.contains('${o['kind']}'))
+        // Only supplier orders ask the server, so other orders cost nothing.
+        .where((o) => o['pickup_source_type'] == 'supplier')
         .map((o) => '${o['id']}')
         .take(500)
         .toList();

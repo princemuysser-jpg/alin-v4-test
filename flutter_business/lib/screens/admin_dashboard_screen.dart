@@ -119,6 +119,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     if (!mounted || loading) return;
     try {
       final updated = await widget.repository.adminOrders();
+      await widget.repository.attachSupplierInfo(updated);
       if (mounted) _touchOrders(() => orders = updated);
     } catch (_) {}
   }
