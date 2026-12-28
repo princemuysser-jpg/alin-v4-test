@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../core/business_format.dart';
 import '../core/courier_flow.dart';
+import '../core/supplier_stops.dart';
 import 'admin_ui.dart';
 import 'business_brand.dart';
+import 'supplier_stop_tile.dart';
 
 /// One delivery for the courier: who, where, how much to collect, and the
 /// single next step. Less common actions sit in a menu.
@@ -85,6 +87,9 @@ class _CourierOrderCardState extends State<CourierOrderCard> {
         CourierOrderCard._text(order['delivery_location_url']).isNotEmpty;
     final pinAccuracy = CourierOrderCard._n(order['delivery_location_accuracy']);
     final done = CourierFlow.doneStatuses.contains(status);
+    final stops = done
+        ? const <SupplierStop>[]
+        : SupplierStop.of(items.isEmpty ? [order] : items);
     final number = CourierOrderCard._text(order['order_number']);
 
     return AdminUi.panel(
@@ -159,7 +164,7 @@ class _CourierOrderCardState extends State<CourierOrderCard> {
                           pinAccuracy <= 150 ? AdminUi.tealText : AdminUi.redText,
                         ),
                       ],
-                      if (pickup.isNotEmpty)
+                      if (pickup.isNotEmpty && stops.isEmpty)
                         Text(
                           'تستلمه من: $pickup',
                           maxLines: 1,
@@ -187,6 +192,7 @@ class _CourierOrderCardState extends State<CourierOrderCard> {
               ],
             ),
             const SizedBox(height: 10),
+            for (final stop in stops) SupplierStopTile(stop: stop),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(

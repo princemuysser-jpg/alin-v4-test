@@ -7,6 +7,7 @@ import '../core/business_format.dart';
 import '../core/courier_flow.dart';
 import '../core/courier_navigation.dart';
 import '../data/business_courier_repository.dart';
+import '../data/business_supplier_repository.dart';
 import '../data/business_finance_repository.dart';
 import '../data/business_notification_repository.dart';
 import '../data/business_repository.dart';
@@ -167,6 +168,7 @@ class _CourierDashboardScreenState extends State<CourierDashboardScreen> {
       final rows = await widget.repository.courierGroupedOrderRows(
         widget.account.id,
       );
+      await widget.repository.attachSupplierInfo(rows);
       Map<String, dynamic> profile = {};
       try {
         profile = await widget.repository.courierProfile();

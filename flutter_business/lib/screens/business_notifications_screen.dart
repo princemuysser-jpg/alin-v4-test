@@ -15,7 +15,14 @@ import 'business_order_details_screen.dart';
 class BusinessNotificationsScreen extends StatefulWidget {
   final BusinessRepository repository;
 
-  const BusinessNotificationsScreen({super.key, required this.repository});
+  /// Replaces the order details page, for roles that may not read it.
+  final VoidCallback? onOpenOrder;
+
+  const BusinessNotificationsScreen({
+    super.key,
+    required this.repository,
+    this.onOpenOrder,
+  });
 
   @override
   State<BusinessNotificationsScreen> createState() =>
@@ -225,6 +232,11 @@ class _BusinessNotificationsScreenState extends State<BusinessNotificationsScree
 
     final orderId = BusinessNotificationHelpers.orderId(item);
     if (!mounted) return;
+    if (orderId != null && widget.onOpenOrder != null) {
+      Navigator.of(context).pop();
+      widget.onOpenOrder!();
+      return;
+    }
     if (orderId != null) {
       await Navigator.of(context).push(
         MaterialPageRoute(
