@@ -62,8 +62,7 @@ class _SupplierStatementScreenState extends State<SupplierStatementScreen> {
   @override
   void initState() {
     super.initState();
-    (from, to) = SupplierStatementScreen.range(period, DateTime.now());
-    load();
+    selectPeriod(period);
   }
 
   Future<void> load() async {
@@ -90,8 +89,10 @@ class _SupplierStatementScreenState extends State<SupplierStatementScreen> {
   }
 
   void selectPeriod(String key) {
+    final (start, end) = SupplierStatementScreen.range(key, DateTime.now());
     period = key;
-    (from, to) = SupplierStatementScreen.range(key, DateTime.now());
+    from = start;
+    to = end;
     load();
   }
 
