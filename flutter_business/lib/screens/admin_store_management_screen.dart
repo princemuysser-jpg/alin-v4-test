@@ -595,6 +595,7 @@ class _AdminStoreManagementScreenState
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    const SizedBox(height: 8),
                     TextField(
                       controller: name,
                       decoration: const InputDecoration(

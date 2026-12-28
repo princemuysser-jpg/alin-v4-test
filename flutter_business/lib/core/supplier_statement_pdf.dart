@@ -102,6 +102,7 @@ Future<Uint8List> buildSupplierStatementPdf(
     ),
     build: (_) => [
       pw.Container(
+        width: double.infinity,
         padding: const pw.EdgeInsets.all(14),
         decoration: pw.BoxDecoration(color: navy, borderRadius: pw.BorderRadius.circular(9)),
         child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.center, children: [
@@ -115,11 +116,10 @@ Future<Uint8List> buildSupplierStatementPdf(
       pw.Text(statementPeriod(from, to), style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey800)),
       pw.SizedBox(height: 10),
       pw.Row(children: [
-        // Drawn left to right: the final balance ends up on the left.
-        box('الباقي للمورّد', data['closing'], main: true),
-        box('استلم بالفترة', data['settled']),
-        box('حقه بالفترة', data['earned']),
         box('رصيد سابق', data['opening']),
+        box('حقه بالفترة', data['earned']),
+        box('استلم بالفترة', data['settled']),
+        box('الباقي للمورّد', data['closing'], main: true),
       ]),
       title('البيعات (${data['sales_count'] ?? rows.length})'),
       if (data['truncated'] == true)
