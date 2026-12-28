@@ -647,7 +647,7 @@ class _AdminStoreManagementScreenState
                             keyboardType: TextInputType.number,
                             onChanged: (_) => setLocal(() {}),
                             decoration: const InputDecoration(
-                              labelText: 'سعر المفرد (القطعة) *',
+                              labelText: 'سعر القطعة *',
                             ),
                           ),
                         ),
@@ -676,6 +676,7 @@ class _AdminStoreManagementScreenState
                       subtitle: const Text('الطالب يختار: قطعة وحدة لو سيت'),
                     ),
                     if (sellsPack) ...[
+                      const SizedBox(height: 8),
                       Row(
                         children: [
                           Expanded(
@@ -684,7 +685,7 @@ class _AdminStoreManagementScreenState
                               keyboardType: TextInputType.number,
                               onChanged: (_) => setLocal(() {}),
                               decoration: const InputDecoration(
-                                labelText: 'كم قطعة بالسيت؟ *',
+                                labelText: 'عدد القطع *',
                                 hintText: '12',
                               ),
                             ),
@@ -696,7 +697,7 @@ class _AdminStoreManagementScreenState
                               keyboardType: TextInputType.number,
                               onChanged: (_) => setLocal(() {}),
                               decoration: const InputDecoration(
-                                labelText: 'سعر السيت كامل *',
+                                labelText: 'سعر السيت *',
                                 hintText: '4000',
                               ),
                             ),
@@ -723,15 +724,17 @@ class _AdminStoreManagementScreenState
                         );
                       }),
                     ],
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 16),
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(
                           child: TextField(
                             controller: stock,
                             keyboardType: TextInputType.number,
                             decoration: const InputDecoration(
-                              labelText: 'المخزون (بالقطعة)',
+                              labelText: 'المخزون',
+                              helperText: 'بالقطعة، مو بالسيت',
                             ),
                           ),
                         ),
