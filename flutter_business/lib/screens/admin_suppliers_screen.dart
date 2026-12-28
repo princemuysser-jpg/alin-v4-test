@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/business_format.dart';
+import '../core/pack_pricing.dart';
 import '../data/business_repository.dart';
 import '../widgets/alin_receipt_template.dart';
 import '../widgets/business_brand.dart';
@@ -363,7 +364,7 @@ class _SaleRow extends StatelessWidget {
       child: ListTile(
         title: Text('${row['title'] ?? ''}', maxLines: 2, overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontWeight: FontWeight.w800)),
-        subtitle: Text('${row['order_number'] ?? ''} • ${row['qty'] ?? 1} قطعة • ${_date(row['created_at'])}'),
+        subtitle: Text('${row['order_number'] ?? ''} • ${orderPieces(row).round()} قطعة • ${_date(row['created_at'])}'),
         trailing: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.end,

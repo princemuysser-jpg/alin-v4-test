@@ -202,6 +202,8 @@ class _DetailsScreenState extends State<DetailsScreen> {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final teacher = c.bootstrap?.teacherNames[item.teacherId] ?? '';
     final soldOut = item.isProduct && item.stock <= 0;
+    final maxPacks = item.hasPack ? c.maxQtyFor(item, 'pack', selectedVariant) : 0;
+    final packSaving = item.hasPack ? item.price * item.packSize - item.packPrice! : 0;
     final gallery = Container(
       decoration: BoxDecoration(
         color: dark ? const Color(0xFF172742) : AlinTheme.softBlue,
@@ -490,10 +492,29 @@ class _DetailsScreenState extends State<DetailsScreen> {
             SegmentedButton<String>(
               segments: [
                 ButtonSegment(value: 'unit', label: Text('مفرد • ${_money(item.price)}')),
-                ButtonSegment(value: 'pack', label: Text('باكيت ${item.packSize} • ${_money(item.packPrice!)}')),
+                ButtonSegment(
+                  value: 'pack',
+                  enabled: maxPacks > 0,
+                  label: Text('سيت ${item.packSize} • ${_money(item.packPrice!)}'),
+                ),
               ],
               selected: {purchaseType},
               onSelectionChanged: (value) => setState(() => purchaseType = value.first),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              maxPacks <= 0
+                  ? 'المتوفر هسه ما يكفي سيت كامل'
+                  : packSaving > 0
+                      ? 'بالسيت توفر ${_money(packSaving)}'
+                      : 'السيت بيه ${item.packSize} قطعة',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: maxPacks > 0 && packSaving > 0
+                    ? Colors.green.shade700
+                    : Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
           ],
           if (item.isProduct) ...[

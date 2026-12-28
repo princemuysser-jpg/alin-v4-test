@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math';
+import '../core/pack_pricing.dart';
 import '../widgets/delivery_time_field.dart';
 import '../core/business_format.dart';
 import 'dart:typed_data';
@@ -430,6 +431,11 @@ class _AdminStoreManagementScreenState
                       Text(
                         'السعر: ${_money(row['sale_price'] ?? row['price'])}',
                       ),
+                      if (_n(row['pack_size']) >= 2 && _n(row['pack_price']) > 0)
+                        Text(
+                          'سيت ${_n(row['pack_size']).round()}: ${_money(row['pack_price'])}',
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
                       Text('المخزون: ${_n(row['stock']).round()}'),
                       if (_n(row['stock']) <= _n(row['low_stock_limit']))
                         const Text(
@@ -474,6 +480,14 @@ class _AdminStoreManagementScreenState
     final salePrice = TextEditingController(
       text: '${existing?['sale_price'] ?? ''}',
     );
+    String plain(dynamic v) {
+      final n = num.tryParse('${v ?? ''}');
+      return n == null || n <= 0 ? '' : '${n == n.roundToDouble() ? n.round() : n}';
+    }
+
+    final packSize = TextEditingController(text: plain(existing?['pack_size']));
+    final packPrice = TextEditingController(text: plain(existing?['pack_price']));
+    bool sellsPack = packSize.text.isNotEmpty && packPrice.text.isNotEmpty;
     final stock = TextEditingController(text: '${existing?['stock'] ?? 0}');
     final lowStock = TextEditingController(
       text: '${existing?['low_stock_limit'] ?? 5}',
@@ -631,8 +645,9 @@ class _AdminStoreManagementScreenState
                           child: TextField(
                             controller: price,
                             keyboardType: TextInputType.number,
+                            onChanged: (_) => setLocal(() {}),
                             decoration: const InputDecoration(
-                              labelText: 'السعر *',
+                              labelText: 'سعر المفرد (القطعة) *',
                             ),
                           ),
                         ),
@@ -641,6 +656,7 @@ class _AdminStoreManagementScreenState
                           child: TextField(
                             controller: salePrice,
                             keyboardType: TextInputType.number,
+                            onChanged: (_) => setLocal(() {}),
                             decoration: const InputDecoration(
                               labelText: 'سعر العرض (اختياري)',
                             ),
@@ -648,6 +664,65 @@ class _AdminStoreManagementScreenState
                         ),
                       ],
                     ),
+                    const SizedBox(height: 4),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: sellsPack,
+                      onChanged: (v) => setLocal(() => sellsPack = v),
+                      title: const Text(
+                        'ينباع بالسيت هم (جملة)',
+                        style: TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                      subtitle: const Text('الطالب يختار: قطعة وحدة لو سيت'),
+                    ),
+                    if (sellsPack) ...[
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: packSize,
+                              keyboardType: TextInputType.number,
+                              onChanged: (_) => setLocal(() {}),
+                              decoration: const InputDecoration(
+                                labelText: 'كم قطعة بالسيت؟ *',
+                                hintText: '12',
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: TextField(
+                              controller: packPrice,
+                              keyboardType: TextInputType.number,
+                              onChanged: (_) => setLocal(() {}),
+                              decoration: const InputDecoration(
+                                labelText: 'سعر السيت كامل *',
+                                hintText: '4000',
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      Builder(builder: (_) {
+                        final text = packSummary(
+                          unitPrice: _n(salePrice.text) > 0
+                              ? _n(salePrice.text)
+                              : _n(price.text),
+                          packSize: int.tryParse(packSize.text.trim()) ?? 0,
+                          packPrice: _n(packPrice.text),
+                        );
+                        if (text == null) return const SizedBox.shrink();
+                        return Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: Text(text, style: const TextStyle(
+                              fontSize: 12.5, height: 1.5, fontWeight: FontWeight.w700,
+                              color: Color(0xFF0B625E))),
+                          ),
+                        );
+                      }),
+                    ],
                     const SizedBox(height: 10),
                     Row(
                       children: [
@@ -656,7 +731,7 @@ class _AdminStoreManagementScreenState
                             controller: stock,
                             keyboardType: TextInputType.number,
                             decoration: const InputDecoration(
-                              labelText: 'المخزون',
+                              labelText: 'المخزون (بالقطعة)',
                             ),
                           ),
                         ),
@@ -718,12 +793,16 @@ class _AdminStoreManagementScreenState
                         decoration: InputDecoration(
                           labelText: 'نسبة المورّد من سعر البيع %',
                           suffixText: '%',
+                          helperMaxLines: 3,
                           helperText: () {
                             final pct = num.tryParse(supplierShare.text.trim()) ?? 0;
                             final sale = _n(salePrice.text) > 0 ? _n(salePrice.text) : _n(price.text);
                             if (sale <= 0 || pct <= 0) return null;
                             final his = (sale * pct / 100).round();
-                            return 'من كل قطعة: المورّد ياخذ $his وانت ${(sale - his).round()}';
+                            final set = sellsPack ? _n(packPrice.text) : 0;
+                            final hisSet = (set * pct / 100).round();
+                            return 'من كل قطعة: المورّد ياخذ $his وانت ${(sale - his).round()}'
+                                '${set > 0 ? '\nمن كل سيت: المورّد ياخذ $hisSet وانت ${(set - hisSet).round()}' : ''}';
                           }(),
                         ),
                       ),
@@ -842,6 +921,12 @@ class _AdminStoreManagementScreenState
                           _snack('اكتب اسم المنتج وسعراً صحيحاً');
                           return;
                         }
+                        final setSize = int.tryParse(packSize.text.trim()) ?? 0;
+                        final setPrice = _n(packPrice.text);
+                        if (sellsPack && (setSize < 2 || setPrice <= 0)) {
+                          _snack('اكتب عدد القطع بالسيت (2 أو أكثر) وسعر السيت');
+                          return;
+                        }
                         final share = num.tryParse(supplierShare.text.trim()) ?? 0;
                         if (supplierId.isNotEmpty && (share <= 0 || share > 100)) {
                           _snack('نسبة المورّد لازم تكون بين 1 و100');
@@ -866,6 +951,8 @@ class _AdminStoreManagementScreenState
                           'sale_price': salePrice.text.trim().isEmpty
                               ? null
                               : _n(salePrice.text),
+                          'pack_size': sellsPack ? setSize : null,
+                          'pack_price': sellsPack ? setPrice : null,
                           'stock': _n(stock.text),
                           'low_stock_limit': _n(lowStock.text),
                           'description': description.text.trim(),
@@ -908,6 +995,8 @@ class _AdminStoreManagementScreenState
     details.dispose();
     deliveryTime.dispose();
     supplierShare.dispose();
+    packSize.dispose();
+    packPrice.dispose();
 
     if (result == null) return;
     try {
@@ -932,7 +1021,7 @@ class _AdminStoreManagementScreenState
 
   Future<List<dynamic>> _products() async {
     const columns =
-        'id,name,title,type,category,category_id,subcategory_id,price,sale_price,stock,low_stock_limit,description,details,image_path,images,status,deleted_at,created_at,updated_at,supplier_type,supplier_account_id,supplier_share_percent,supplier_name';
+        'id,name,title,type,category,category_id,subcategory_id,price,sale_price,pack_price,pack_size,stock,low_stock_limit,description,details,image_path,images,status,deleted_at,created_at,updated_at,supplier_type,supplier_account_id,supplier_share_percent,supplier_name';
     Future<List<dynamic>> read(String select) async => await client
         .from('products')
         .select(select)

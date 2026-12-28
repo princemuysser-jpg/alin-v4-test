@@ -168,7 +168,7 @@ class _CartScreenState extends State<CartScreen> {
                                       children: [
                                         Text(line.item.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w900)),
                                         if (line.variant != null) Text('التصميم: ${line.variant!.name}', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
-                                        if (line.purchaseType == 'pack') Text('باكيت ${line.item.packSize}', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                                        if (line.purchaseType == 'pack') Text('سيت ${line.item.packSize} قطعة', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                                         const SizedBox(height: 6),
                                         Text('${groupedNumber(line.total)} ${AlinConfig.currency}', style: TextStyle(fontWeight: FontWeight.w900, color: Theme.of(context).colorScheme.primary)),
                                       ],
