@@ -438,11 +438,11 @@ class AppController extends ChangeNotifier {
       num.tryParse('${bootstrap?.settings['min_product_order'] ?? ''}'.replaceAll(',', '').trim()) ?? 0;
 
   /// What the cart still needs before it can be ordered; 0 when it is fine.
-  /// A booklet in the cart lifts the limit.
+  /// A booklet or a book in the cart lifts the limit.
   num get productOrderShortfall {
     final min = minProductOrder;
     if (min <= 0 || cart.isEmpty) return 0;
-    if (cart.any((e) => e.item.kind != 'product')) return 0;
+    if (cart.any((e) => e.item.isBooklet || e.item.reviewKind == 'book')) return 0;
     final sum = cartTotal;
     return sum >= min ? 0 : min - sum;
   }

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../core/business_format.dart';
+import '../core/pack_pricing.dart';
 import '../data/business_repository.dart';
 import '../models/business_account.dart';
 import '../widgets/alin_receipt_template.dart';
@@ -410,7 +411,7 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
             section: ContentSection.supplierOrders,
             tagline: 'جهّزها، والمندوب يمر ياخذها منك',
             stats: [ContentStat('للتجهيز', n(openOrders.length)),
-              ContentStat('قطعة', n(openOrders.fold<num>(0, (s, o) => s + _n(o['qty']))))],
+              ContentStat('قطعة', n(openOrders.fold<num>(0, (s, o) => s + orderPieces(o))))],
             onRefresh: load,
           ),
           const SizedBox(height: 14),
@@ -576,7 +577,7 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
             width: 52, height: 52,
             decoration: BoxDecoration(color: id.soft, borderRadius: BorderRadius.circular(14)),
             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Text('${o['qty'] ?? 1}', style: TextStyle(
+              Text('${orderPieces(o).round()}', style: TextStyle(
                 fontWeight: FontWeight.w900, fontSize: 18, height: 1.1, color: id.deep)),
               Text('قطعة', style: TextStyle(fontSize: 10.5, color: id.deep)),
             ]),
@@ -670,7 +671,7 @@ class _SupplierDashboardScreenState extends State<SupplierDashboardScreen> {
       child: ListTile(
         title: Text('${r['title'] ?? ''}', maxLines: 2, overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontWeight: FontWeight.w800)),
-        subtitle: Text('${r['qty'] ?? 1} قطعة • ${_date(r['created_at'])}'),
+        subtitle: Text('${orderPieces(r).round()} قطعة • ${_date(r['created_at'])}'),
         trailing: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.end,
