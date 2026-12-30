@@ -1,0 +1,33 @@
+name: Tmp shots
+on:
+  push:
+    branches: [support-chat]
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: {flutter-version: '3.44.9', channel: stable, cache: true}
+      - name: Fonts
+        run: |
+          mkdir -p /tmp/fonts
+          curl -sL "https://github.com/google/fonts/raw/main/ofl/cairo/Cairo%5Bslnt,wght%5D.ttf" -o /tmp/fonts/Cairo-Regular.ttf
+          ls -la /tmp/fonts
+      - working-directory: flutter_app
+        run: |
+          mkdir -p google_fonts
+          for w in Light Regular Bold ExtraBold; do curl -sL "https://github.com/google/fonts/raw/main/ofl/almarai/Almarai-$w.ttf" -o google_fonts/Almarai-$w.ttf; done
+          ls -la google_fonts
+          printf '    - google_fonts/\n' >> pubspec.yaml
+          tail -3 pubspec.yaml
+          flutter pub get
+          flutter analyze lib --no-fatal-warnings --no-fatal-infos 2>&1 | grep -E "error •|support|home_shell|account_screen" || echo "APP ANALYZE OK"
+          flutter test --exclude-tags shots 2>&1 | grep -E "❌|passed|failed" | head
+          flutter test --update-goldens test/support_shots_test.dart 2>&1 | tail -30 || true
+          SHOT_DESK=1 flutter test --update-goldens test/support_shots_test.dart 2>&1 | tail -10 || true
+          mkdir -p ../flutter_business/test/shots && cp test/shots/*.png ../flutter_business/test/shots/ || true
+      - working-directory: flutter_business
+        run: |
+          sudo apt-get install -y -qq imagemagick >/dev/null 2>&1 || true
+          for f in test/shots/*.png; do n=$(basename "$f" .png); convert "$f" -resize 60% -quality 80 "/tmp/$n.jpg"; echo "@@IMG $n"; base64 -w 20000 "/tmp/$n.jpg"; echo "@@END"; done
