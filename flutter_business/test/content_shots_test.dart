@@ -108,12 +108,13 @@ final writes = <String>[];
 
 class FakePicker extends FilePicker {
   @override
-  dynamic noSuchMethod(Invocation i) {
-    if (i.memberName == #pickFiles) {
-      final b = File('test/assets/cart.png').readAsBytesSync();
-      return Future<FilePickerResult?>.value(FilePickerResult([PlatformFile(name: 'cart.png', size: b.length, bytes: b)]));
-    }
-    return super.noSuchMethod(i);
+  Future<FilePickerResult?> pickFiles({
+    String? dialogTitle, String? initialDirectory, FileType type = FileType.any, List<String>? allowedExtensions,
+    Function(FilePickerStatus)? onFileLoading, bool? allowCompression, int compressionQuality = 0, bool allowMultiple = false,
+    bool withData = false, bool withReadStream = false, bool lockParentWindow = false, bool readSequential = false,
+  }) async {
+    final b = File('test/assets/cart.png').readAsBytesSync();
+    return FilePickerResult([PlatformFile(name: 'cart.png', size: b.length, bytes: b)]);
   }
 }
 

@@ -119,7 +119,7 @@ class CategoryIconsCard extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Wrap(
-              spacing: 10,
+              spacing: 8,
               runSpacing: 12,
               children: [for (final item in items) _tile(item)],
             ),
@@ -138,7 +138,7 @@ class CategoryIconsCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(22),
         onTap: () => onEdit(item),
         child: SizedBox(
-          width: 84,
+          width: 74,
           child: Column(
             children: [
               Stack(
@@ -149,7 +149,7 @@ class CategoryIconsCard extends StatelessWidget {
                     child: CategoryIconTile(
                       item: item,
                       imageUrl: imageUrl(item),
-                      size: 72,
+                      size: 66,
                     ),
                   ),
                   PositionedDirectional(
@@ -276,7 +276,7 @@ class _CategoryIconDialogState extends State<CategoryIconDialog> {
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 14),
-                OutlinedButton.icon(
+                FilledButton.tonalIcon(
                   onPressed: busy ? null : _pick,
                   icon: const Icon(Icons.photo_library_rounded),
                   label: Text(picked == null ? 'اختيار صورة' : 'اختيار صورة ثانية'),
