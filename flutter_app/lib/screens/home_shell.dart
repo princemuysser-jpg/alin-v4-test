@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import '../core/app_scope.dart';
 import '../core/alin_theme.dart';
 import 'account_screen.dart';
@@ -10,6 +11,7 @@ import 'store_screen.dart';
 import 'tracking_screen.dart';
 import '../core/alin_brand.dart';
 import '../widgets/alin_icons.dart';
+import '../widgets/support_sheet.dart';
 
 class HomeShell extends StatefulWidget {
   final Future<void> Function()? onStoreReady;
@@ -153,6 +155,12 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                           label: Text(unread > 99 ? '99+' : '$unread', style: const TextStyle(fontWeight: FontWeight.w800)),
                           child: const Icon(Icons.notifications_none_rounded, color: Colors.white),
                         ),
+                      ),
+                      const SizedBox(width: 8),
+                      _HeaderAction(
+                        tooltip: c.tr('راسل الدعم', ku: 'پەیوەندی بە پشتگیری', en: 'Contact support'),
+                        onPressed: () => showSupportSheet(context),
+                        child: SvgPicture.string(AlinIcons.support, width: 25, height: 25),
                       ),
                     ],
                   ),

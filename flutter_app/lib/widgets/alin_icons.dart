@@ -25,6 +25,9 @@ class AlinIcons {
 
   static const scooter = '''<svg viewBox="0 0 50 50"><rect x="22" y="10" width="16" height="13" rx="3" fill="$_o"/><path d="M6 30 H30 L36 23 H44 V32 H6Z" fill="#fff"/><circle cx="13" cy="37" r="6.5" fill="$_c"/><circle cx="38" cy="37" r="6.5" fill="$_c"/><path d="M0 22 H8 M2 27 H7" stroke="#9FE6F0" stroke-width="2.5" stroke-linecap="round"/></svg>''';
 
+  /// White on the blue header: a chat bubble with a smile.
+  static const support = '''<svg viewBox="0 0 24 24"><path d="M12 3.2 C6.8 3.2 2.8 6.7 2.8 11.2 C2.8 13.6 3.9 15.7 5.7 17.2 L5 20.8 L9 18.8 C10 19.1 11 19.2 12 19.2 C17.2 19.2 21.2 15.7 21.2 11.2 C21.2 6.7 17.2 3.2 12 3.2Z" fill="none" stroke="#fff" stroke-width="1.9" stroke-linejoin="round"/><circle cx="8.9" cy="9.6" r="1.25" fill="#fff"/><circle cx="15.1" cy="9.6" r="1.25" fill="#fff"/><path d="M8.3 12.8 C9.9 15 14.1 15 15.7 12.8" fill="none" stroke="$_o" stroke-width="2" stroke-linecap="round"/></svg>''';
+
   static const emptyBag = '''<svg viewBox="0 0 80 80"><circle cx="40" cy="42" r="34" fill="#E7EFFD"/><path d="M20 30 H60 L57 64 a4 4 0 0 1 -4 3.6 H27 a4 4 0 0 1 -4 -3.6Z" fill="$_b"/><path d="M30 30 V25 a10 10 0 0 1 20 0 V30" fill="none" stroke="$_c" stroke-width="4" stroke-linecap="round"/><circle cx="58" cy="22" r="8" fill="$_o"/><path d="M55 22 h6" stroke="#3A2400" stroke-width="2.4" stroke-linecap="round"/></svg>''';
 
   /// Bottom bar icons: coloured when selected, grey otherwise.

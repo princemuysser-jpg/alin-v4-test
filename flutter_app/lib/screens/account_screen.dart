@@ -5,6 +5,7 @@ import '../core/alin_theme.dart';
 import '../core/alin_config.dart';
 import '../core/alin_brand.dart';
 import '../core/order_status.dart';
+import '../core/support_contact.dart';
 
 class AccountScreen extends StatefulWidget {
   const AccountScreen({super.key});
@@ -459,8 +460,7 @@ class _AccountScreenState extends State<AccountScreen> {
   }
 
   String _whatsAppUrl(String phone) {
-    var digits = phone.replaceAll(RegExp(r'\D'), '');
-    if (digits.startsWith('0')) digits = '964${digits.substring(1)}';
+    final digits = supportWhatsappNumber(phone);
     return digits.isEmpty ? '' : 'https://wa.me/$digits';
   }
 
