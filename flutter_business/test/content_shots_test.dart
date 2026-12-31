@@ -347,7 +347,7 @@ void main() {
     await t.tap(find.byKey(const ValueKey('banner-end')));
     await settle(t);
     await shot('b_picker');
-    await t.tap(find.text('إلغاء').last);
+    await t.tap(find.text('حسنًا').last);
     await settle(t);
     await t.tap(find.text('شهر'));
     await settle(t);
