@@ -11,6 +11,7 @@ Future<void> showSupportSheet(BuildContext context) => showModalBottomSheet<void
       showDragHandle: true,
       isScrollControlled: true,
       constraints: const BoxConstraints(maxWidth: 560),
+      backgroundColor: Theme.of(context).brightness == Brightness.dark ? AlinTheme.darkSurface : Colors.white,
       builder: (_) => const SupportSheet(),
     );
 
@@ -154,14 +155,14 @@ class _SupportSheetState extends State<SupportSheet> {
                   children: [
                     Text('${order['item_name'] ?? 'طلب'}',
                         maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
-                    Text(number, textDirection: TextDirection.ltr, style: TextStyle(fontSize: 12.5, color: muted)),
+                    Text(orderStatusLabel('${order['status'] ?? ''}'),
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: accent)),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(number, maxLines: 1, textDirection: TextDirection.ltr, style: TextStyle(fontSize: 12.5, color: muted)),
+                    ),
                   ],
                 ),
-              ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(orderStatusLabel('${order['status'] ?? ''}'),
-                    textAlign: TextAlign.end, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: accent)),
               ),
             ],
           ),
