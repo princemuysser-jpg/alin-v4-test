@@ -9,9 +9,11 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/banner_schedule.dart';
 import '../core/category_icon_key.dart';
 import '../core/optimized_store_media.dart';
 import '../data/business_repository.dart';
+import '../widgets/banner_schedule_fields.dart';
 import '../widgets/business_brand.dart';
 import '../widgets/category_icons_card.dart';
 import '../widgets/content_identity.dart';
@@ -1534,7 +1536,7 @@ class _AdminStoreManagementScreenState
               ContentStat('كل الإعلانات', '${banners.length}'),
               ContentStat(
                 'تظهر هسه',
-                '${banners.where((b) => b['active'] == true && '${b['status']}' == 'active').length}',
+                '${banners.where((b) => BannerSchedule.stateOf(b) == BannerState.showing).length}',
               ),
             ],
             actionLabel: 'إضافة إعلان',
@@ -1552,7 +1554,8 @@ class _AdminStoreManagementScreenState
 
   Widget _bannerCard(Map<String, dynamic> row) {
     final image = _publicImage(row['image_path'] ?? row['image_url']);
-    final active = row['active'] == true && '${row['status']}' == 'active';
+    final state = BannerSchedule.stateOf(row);
+    final on = state == BannerState.showing || state == BannerState.scheduled;
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
@@ -1560,8 +1563,8 @@ class _AdminStoreManagementScreenState
         child: LayoutBuilder(
           builder: (context, c) {
             final preview = Container(
-              width: c.maxWidth >= 700 ? 190 : double.infinity,
-              height: 96,
+              width: c.maxWidth >= 700 ? 320 : double.infinity,
+              height: (c.maxWidth >= 700 ? 320 : c.maxWidth) * 220 / 1180,
               clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
                 color: _banners$.soft,
@@ -1575,7 +1578,7 @@ class _AdminStoreManagementScreenState
                     )
                   : Image.network(
                       image,
-                      fit: BoxFit.cover,
+                      fit: BoxFit.contain,
                       errorBuilder: (_, __, ___) =>
                           const Icon(Icons.broken_image_outlined),
                     ),
@@ -1597,7 +1600,20 @@ class _AdminStoreManagementScreenState
                             ),
                           ),
                         ),
-                        _statusChip(active ? 'فعال' : 'متوقف', active: active),
+                        ContentStatusPill(
+                          switch (state) {
+                            BannerState.showing => 'published',
+                            BannerState.scheduled => 'review',
+                            BannerState.ended => 'rejected',
+                            BannerState.off => 'hidden',
+                          },
+                          label: switch (state) {
+                            BannerState.showing => 'يطلع هسه',
+                            BannerState.scheduled => 'ينتظر موعده',
+                            BannerState.ended => 'منتهي',
+                            BannerState.off => 'متوقف',
+                          },
+                        ),
                       ],
                     ),
                     const SizedBox(height: 5),
@@ -1609,9 +1625,21 @@ class _AdminStoreManagementScreenState
                       ),
                     const SizedBox(height: 5),
                     Text(
-                      'المكان: ${row['placement'] ?? 'store'} • الترتيب: ${row['sort_order'] ?? 0}',
+                      '${BannerSchedule.fromRow(row).range} • الترتيب ${row['sort_order'] ?? 0}',
                       style: const TextStyle(color: BusinessBrand.muted),
                     ),
+                    if (!on) ...[
+                      const SizedBox(height: 8),
+                      FilledButton.tonalIcon(
+                        onPressed: () => _toggleBanner(row),
+                        icon: const Icon(Icons.play_arrow_rounded),
+                        label: Text(
+                          state == BannerState.ended
+                              ? 'شغّله من جديد'
+                              : 'شغّل الإعلان',
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -1626,7 +1654,7 @@ class _AdminStoreManagementScreenState
                 const PopupMenuItem(value: 'edit', child: Text('تعديل')),
                 PopupMenuItem(
                   value: 'toggle',
-                  child: Text(active ? 'إيقاف الإعلان' : 'تفعيل الإعلان'),
+                  child: Text(on ? 'إيقاف الإعلان' : 'تشغيل الإعلان'),
                 ),
                 const PopupMenuItem(
                   value: 'delete',
@@ -1663,7 +1691,7 @@ class _AdminStoreManagementScreenState
     final order = TextEditingController(
       text: '${existing?['sort_order'] ?? 0}',
     );
-    String placement = '${existing?['placement'] ?? 'store'}';
+    final placement = '${existing?['placement'] ?? 'store'}';
     bool active = existing?['active'] == null
         ? true
         : existing?['active'] == true;
@@ -1671,6 +1699,9 @@ class _AdminStoreManagementScreenState
     String imagePath =
         '${existing?['image_path'] ?? existing?['image_url'] ?? ''}';
     bool uploading = false;
+    var schedule = existing == null
+        ? BannerSchedule(start: BannerSchedule.today())
+        : BannerSchedule.fromRow(existing);
 
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
@@ -1704,7 +1735,7 @@ class _AdminStoreManagementScreenState
                         child: TextField(
                           controller: link,
                           decoration: const InputDecoration(
-                            labelText: 'رابط الإعلان (اختياري)',
+                            labelText: 'رابط (اختياري)',
                           ),
                         ),
                       ),
@@ -1713,45 +1744,26 @@ class _AdminStoreManagementScreenState
                         child: TextField(
                           controller: button,
                           decoration: const InputDecoration(
-                            labelText: 'نص الزر (اختياري)',
+                            labelText: 'نص الزر',
                           ),
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: DropdownButtonFormField<String>(
-                          initialValue: placement,
-                          decoration: const InputDecoration(
-                            labelText: 'المكان',
-                          ),
-                          items: const [
-                            DropdownMenuItem(
-                              value: 'store',
-                              child: Text('واجهة المتجر'),
-                            ),
-                          ],
-                          onChanged: (v) {
-                            if (v != null) setLocal(() => placement = v);
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: TextField(
-                          controller: order,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: 'الترتيب',
-                          ),
-                        ),
-                      ),
-                    ],
+                  TextField(
+                    controller: order,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'الترتيب (الأصغر يطلع أول)',
+                    ),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 14),
+                  BannerScheduleFields(
+                    value: schedule,
+                    onChanged: (v) => setLocal(() => schedule = v),
+                  ),
+                  const SizedBox(height: 6),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: const Text('الإعلان فعال'),
@@ -1762,13 +1774,30 @@ class _AdminStoreManagementScreenState
                     }),
                   ),
                   const SizedBox(height: 8),
+                  if (imagePath.isNotEmpty) ...[
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: ColoredBox(
+                        color: _banners$.soft,
+                        child: AspectRatio(
+                          aspectRatio: 1180 / 220,
+                          child: Image.network(
+                            _publicImage(imagePath),
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, __, ___) =>
+                                const Icon(Icons.broken_image_outlined),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
                   Row(
                     children: [
-                      Expanded(
+                      const Expanded(
                         child: Text(
-                          imagePath.isEmpty
-                              ? 'لا توجد صورة للإعلان'
-                              : 'تم تحديد صورة الإعلان',
+                          'مقاس الصورة: عرض 1180 وارتفاع 220',
+                          style: TextStyle(fontSize: 12.5),
                         ),
                       ),
                       FilledButton.tonalIcon(
@@ -1800,7 +1829,13 @@ class _AdminStoreManagementScreenState
                                 ),
                               )
                             : const Icon(Icons.image_rounded),
-                        label: Text(uploading ? 'جاري الرفع' : 'رفع صورة'),
+                        label: Text(
+                          uploading
+                              ? 'جاري الرفع'
+                              : imagePath.isEmpty
+                                  ? 'رفع صورة'
+                                  : 'تبديل الصورة',
+                        ),
                       ),
                     ],
                   ),
@@ -1821,6 +1856,10 @@ class _AdminStoreManagementScreenState
                         _snack('اكتب عنوان الإعلان وارفع صورته');
                         return;
                       }
+                      if (active && schedule.problem() != null) {
+                        _snack(schedule.problem()!);
+                        return;
+                      }
                       Navigator.pop(dialogContext, {
                         'title': title.text.trim(),
                         'subtitle': subtitle.text.trim(),
@@ -1836,6 +1875,7 @@ class _AdminStoreManagementScreenState
                         'active': active,
                         'status': status,
                         'sort_order': int.tryParse(order.text) ?? 0,
+                        ...schedule.toRow(),
                         'updated_at': DateTime.now().toUtc().toIso8601String(),
                       });
                     },
@@ -1872,17 +1912,28 @@ class _AdminStoreManagementScreenState
   }
 
   Future<void> _toggleBanner(Map<String, dynamic> row) async {
-    final active = row['active'] == true && '${row['status']}' == 'active';
+    final state = BannerSchedule.stateOf(row);
+    final turnOff =
+        state == BannerState.showing || state == BannerState.scheduled;
+    // Switching on a banner whose end day passed would change nothing in the
+    // store, so ask for new days first.
+    BannerSchedule? schedule;
+    if (!turnOff && BannerSchedule.isPast(row)) {
+      schedule = await askBannerSchedule(context);
+      if (schedule == null) return;
+    }
     try {
       await client
           .from('banners')
           .update({
-            'active': !active,
-            'status': active ? 'inactive' : 'active',
+            'active': !turnOff,
+            'status': turnOff ? 'inactive' : 'active',
+            if (schedule != null) ...schedule.toRow(),
             'updated_at': DateTime.now().toUtc().toIso8601String(),
           })
           .eq('id', '${row['id']}');
       await load();
+      _snack(turnOff ? 'توقف الإعلان' : 'اشتغل الإعلان، حدّث المتجر حتى تشوفه');
     } catch (e) {
       _snack('$e'.replaceFirst('Exception: ', ''));
     }
