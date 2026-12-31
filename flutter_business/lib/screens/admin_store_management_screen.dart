@@ -1691,7 +1691,7 @@ class _AdminStoreManagementScreenState
     final order = TextEditingController(
       text: '${existing?['sort_order'] ?? 0}',
     );
-    String placement = '${existing?['placement'] ?? 'store'}';
+    final placement = '${existing?['placement'] ?? 'store'}';
     bool active = existing?['active'] == null
         ? true
         : existing?['active'] == true;
@@ -1735,7 +1735,7 @@ class _AdminStoreManagementScreenState
                         child: TextField(
                           controller: link,
                           decoration: const InputDecoration(
-                            labelText: 'رابط الإعلان (اختياري)',
+                            labelText: 'رابط (اختياري)',
                           ),
                         ),
                       ),
@@ -1744,43 +1744,19 @@ class _AdminStoreManagementScreenState
                         child: TextField(
                           controller: button,
                           decoration: const InputDecoration(
-                            labelText: 'نص الزر (اختياري)',
+                            labelText: 'نص الزر',
                           ),
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: DropdownButtonFormField<String>(
-                          initialValue: placement,
-                          decoration: const InputDecoration(
-                            labelText: 'المكان',
-                          ),
-                          items: const [
-                            DropdownMenuItem(
-                              value: 'store',
-                              child: Text('واجهة المتجر'),
-                            ),
-                          ],
-                          onChanged: (v) {
-                            if (v != null) setLocal(() => placement = v);
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: TextField(
-                          controller: order,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: 'الترتيب',
-                          ),
-                        ),
-                      ),
-                    ],
+                  TextField(
+                    controller: order,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'الترتيب (الأصغر يطلع أول)',
+                    ),
                   ),
                   const SizedBox(height: 14),
                   BannerScheduleFields(
