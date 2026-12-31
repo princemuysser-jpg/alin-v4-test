@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../core/app_scope.dart';
 import '../core/alin_theme.dart';
+import '../core/category_icon_key.dart';
 import '../models/catalog.dart';
 import '../widgets/alin_network_image.dart';
 import '../widgets/product_card.dart';
@@ -341,10 +342,7 @@ class _HomeCategories extends StatelessWidget {
   }
 
   String _imageFor(CategoryModel item) {
-    final type = _type(item.type);
-    final key = const {'booklet', 'stationery', 'gift', 'deal'}.contains(type)
-        ? 'store_category_icon_$type'
-        : 'store_category_icon_category:${item.id}';
+    final key = CategoryIconKey.of(id: item.id, type: item.type, name: item.name);
     return '${settings[key] ?? ''}'.trim();
   }
 
@@ -393,7 +391,7 @@ class _HomeCategories extends StatelessWidget {
                         child: imagePath.isNotEmpty
                             ? Padding(
                                 padding: const EdgeInsets.all(6),
-                                child: AlinNetworkImage(path: imagePath, fit: BoxFit.contain),
+                                child: AlinNetworkImage(path: imagePath, fit: BoxFit.contain, thumbnail: true),
                               )
                             : Center(child: AlinSvg(svg, size: 40)),
                       ),

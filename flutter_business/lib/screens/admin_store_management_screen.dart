@@ -9,9 +9,11 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/category_icon_key.dart';
 import '../core/optimized_store_media.dart';
 import '../data/business_repository.dart';
 import '../widgets/business_brand.dart';
+import '../widgets/category_icons_card.dart';
 import '../widgets/content_identity.dart';
 
 enum StoreManagementTab { products, categories, banners }
@@ -67,6 +69,7 @@ class _AdminStoreManagementScreenState
   List<Map<String, dynamic>> subcategories = [];
   List<Map<String, dynamic>> suppliers = [];
   List<Map<String, dynamic>> banners = [];
+  Map<String, String> categoryIcons = {};
 
   SupabaseClient get client => widget.repository.client;
 
@@ -121,6 +124,7 @@ class _AdminStoreManagementScreenState
         banners = (values[3] as List).cast<Map<String, dynamic>>();
       });
       unawaited(_loadSuppliers());
+      unawaited(_loadCategoryIcons());
     } catch (e) {
       if (!mounted) return;
       setState(() => error = '$e'.replaceFirst('Exception: ', ''));
@@ -142,6 +146,89 @@ class _AdminStoreManagementScreenState
     } catch (_) {
       // Before database step 038 there are no supplier accounts.
     }
+  }
+
+  Future<void> _loadCategoryIcons() async {
+    try {
+      final raw = await client
+          .from('settings')
+          .select('key,value')
+          .like('key', '${CategoryIconKey.prefix}%');
+      if (!mounted) return;
+      setState(() {
+        categoryIcons = {
+          for (final row in (raw as List).cast<Map<String, dynamic>>())
+            '${row['key']}': '${row['value'] ?? ''}'.trim(),
+        };
+      });
+    } catch (_) {
+      // The sections stay usable; the tiles just show their symbols.
+    }
+  }
+
+  CategoryIconItem _iconItem(Map<String, dynamic> row) => CategoryIconItem(
+        id: '${row['id']}',
+        type: '${row['type'] ?? ''}',
+        name: '${row['name'] ?? ''}',
+        active: '${row['status']}' == 'active',
+      );
+
+  String _iconUrl(CategoryIconItem item) =>
+      _publicImage(categoryIcons[item.key]);
+
+  Future<String?> _saveCategoryIcon(CategoryIconItem item, String path) async {
+    try {
+      await client.from('settings').upsert(
+        {'key': item.key, 'value': path},
+        onConflict: 'key',
+      );
+      if (mounted) setState(() => categoryIcons[item.key] = path);
+      return null;
+    } catch (e) {
+      return '$e'.replaceFirst('Exception: ', '');
+    }
+  }
+
+  Future<void> _categoryIconDialog(CategoryIconItem item) async {
+    PlatformFile? file;
+    final saved = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => CategoryIconDialog(
+        item: item,
+        imageUrl: _iconUrl(item),
+        onPick: () async {
+          final result = await FilePicker.platform.pickFiles(
+            type: FileType.custom,
+            allowedExtensions: const ['png', 'jpg', 'jpeg', 'webp'],
+            withData: true,
+            allowMultiple: false,
+          );
+          if (result == null || result.files.isEmpty) return null;
+          final bytes = result.files.single.bytes;
+          if (bytes == null || bytes.isEmpty) {
+            throw Exception('تعذر قراءة الصورة');
+          }
+          if (bytes.length > 5 * 1024 * 1024) {
+            throw Exception('حجم الصورة لازم يكون أقل من 5 ميكا');
+          }
+          file = result.files.single;
+          return bytes;
+        },
+        onSave: () async {
+          try {
+            final path = await _uploadPicked(file!, 'products', maxSide: 640);
+            return await _saveCategoryIcon(item, path);
+          } catch (e) {
+            return '$e'
+                .replaceFirst('Exception: ', '')
+                .replaceFirst('FormatException: ', '');
+          }
+        },
+        onClear: () => _saveCategoryIcon(item, ''),
+      ),
+    );
+    if (saved == true) _snack('تم تبديل أيقونة ${item.name}');
   }
 
   String _publicImage(dynamic value) {
@@ -179,7 +266,11 @@ class _AdminStoreManagementScreenState
     return paths;
   }
 
-  Future<String> _uploadPicked(PlatformFile file, String folder) async {
+  Future<String> _uploadPicked(
+    PlatformFile file,
+    String folder, {
+    int maxSide = 1600,
+  }) async {
     final bytes = file.bytes;
     if (bytes == null || bytes.isEmpty) throw Exception('تعذر قراءة الصورة');
     if (bytes.length > 5 * 1024 * 1024) {
@@ -188,6 +279,7 @@ class _AdminStoreManagementScreenState
     final prepared = OptimizedStoreMedia.fromBytes(
       Uint8List.fromList(bytes),
       sourceExtension: (file.extension ?? 'png').toLowerCase(),
+      maxFullSide: maxSide,
     );
     final stem =
         '$folder/${DateTime.now().millisecondsSinceEpoch}-${Random().nextInt(99999)}';
@@ -1096,6 +1188,18 @@ class _AdminStoreManagementScreenState
             onAction: () => _categoryDialog(),
           ),
           const SizedBox(height: 14),
+          if (categories.isNotEmpty) ...[
+            CategoryIconsCard(
+              accent: _categories$.accent,
+              items: [
+                ...categories.map(_iconItem),
+                CategoryIconItem.dealsItem,
+              ],
+              imageUrl: _iconUrl,
+              onEdit: _categoryIconDialog,
+            ),
+            const SizedBox(height: 14),
+          ],
           if (categories.isEmpty)
             _empty('لا توجد أقسام')
           else
@@ -1113,14 +1217,10 @@ class _AdminStoreManagementScreenState
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       child: ExpansionTile(
-        leading: Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(
-            gradient: _categories$.gradient,
-            borderRadius: BorderRadius.circular(13),
-          ),
-          child: const Icon(Icons.category_rounded, color: Colors.white),
+        leading: CategoryIconTile(
+          item: _iconItem(row),
+          imageUrl: _iconUrl(_iconItem(row)),
+          size: 46,
         ),
         title: Text(
           '${row['name']}',
@@ -1136,11 +1236,13 @@ class _AdminStoreManagementScreenState
             PopupMenuButton<String>(
               onSelected: (value) async {
                 if (value == 'edit') await _categoryDialog(existing: row);
+                if (value == 'icon') await _categoryIconDialog(_iconItem(row));
                 if (value == 'toggle') await _toggleCategory(row);
                 if (value == 'sub') await _subcategoryDialog(row);
               },
               itemBuilder: (_) => [
                 const PopupMenuItem(value: 'edit', child: Text('تعديل القسم')),
+                const PopupMenuItem(value: 'icon', child: Text('تبديل الأيقونة')),
                 const PopupMenuItem(value: 'sub', child: Text('إضافة شعبة')),
                 PopupMenuItem(
                   value: 'toggle',
