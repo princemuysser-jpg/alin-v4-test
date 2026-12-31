@@ -320,7 +320,7 @@ void main() {
 
   Future<void> shot(String n) => expectLater(find.byType(MaterialApp), matchesGoldenFile('shots/${n}_$tag.png'));
 
-  testWidgets('section icons', (t) async {
+  testWidgets('banners', (t) async {
     size(t);
     HttpOverrides.global = null;
     late HttpServer server;
@@ -328,36 +328,41 @@ void main() {
       server = await HttpServer.bind('127.0.0.1', 0);
       server.listen((r) async {
         r.response.headers.contentType = ContentType('image', 'png');
-        r.response.add(File('test/assets/cart.png').readAsBytesSync());
+        r.response.add(File('test/assets/banner.png').readAsBytesSync());
         await r.response.close();
       });
     });
-    iconRows = [{'key': 'store_category_icon_gift', 'value': 'http://127.0.0.1:${server.port}/a.png'}];
-    FilePicker.platform = FakePicker();
-    await t.pumpWidget(app(AdminStoreManagementScreen(repository: repo, initialTab: StoreManagementTab.categories)));
+    final img = 'http://127.0.0.1:${server.port}/b.png';
+    banners.clear();
+    banners.addAll([
+      {'id': 'B1', 'title': 'احصل على خصومات توصل بسعر الجمله', 'subtitle': '', 'active': true, 'status': 'active', 'placement': 'store', 'sort_order': 1, 'image_path': img, 'starts_at': '2026-08-15T00:00:00+00:00', 'ends_at': '2026-09-01T00:00:00+00:00'},
+      {'id': 'B2', 'title': 'كل شي يسهلك ويا منصة الين', 'subtitle': '', 'active': true, 'status': 'active', 'placement': 'store', 'sort_order': 1, 'image_path': img, 'starts_at': null, 'ends_at': null},
+    ]);
+    await t.pumpWidget(app(AdminStoreManagementScreen(repository: repo, initialTab: StoreManagementTab.banners)));
     await settle(t); await settle(t);
-    await shot('i_list');
-    await t.tap(find.byKey(const ValueKey('category-icon-C1')));
+    await shot('b_list');
+    await t.tap(find.text('شغّله من جديد'));
     await settle(t);
-    await shot('i_empty');
-    await t.tap(find.text('اختيار صورة'));
+    await shot('b_restart');
+    await t.tap(find.byKey(const ValueKey('banner-end')));
+    await settle(t);
+    await shot('b_picker');
+    await t.tap(find.text('إلغاء').last);
+    await settle(t);
+    await t.tap(find.text('شهر'));
+    await settle(t);
+    await t.tap(find.text('شغّل الإعلان'));
     await settle(t); await settle(t);
-    await shot('i_picked');
-    await t.tap(find.text('حفظ'));
-    await t.pump();
-    await shot('i_busy');
-    for (var i = 0; i < 12 && find.byType(AlertDialog).evaluate().isNotEmpty; i++) { await settle(t); }
-    await settle(t);
-    await shot('i_saved');
     print('@@LOG ${writes.join(' || ')}');
-    expect(find.byType(AlertDialog), findsNothing);
-    expect(writes.any((w) => w.contains('store_category_icon_stationery') && w.contains('.full.')), isTrue);
-    await t.tap(find.byKey(const ValueKey('category-icon-C2')));
+    await shot('b_after');
+    await t.tap(find.byType(PopupMenuButton<String>).first);
+    await settle(t);
+    await t.tap(find.text('تعديل').last);
     await settle(t); await settle(t);
-    await shot('i_existing');
-    await t.tap(find.text('حذف الصورة والرجوع للرسمة الأصلية'));
-    await settle(t); await settle(t);
-    print('@@LOG2 ${writes.last}');
+    await shot('b_edit');
+    await t.drag(find.byType(SingleChildScrollView).last, const Offset(0, -600));
+    await settle(t);
+    await shot('b_edit2');
     await t.runAsync(() => server.close(force: true));
   });
 }

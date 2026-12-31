@@ -1,7 +1,7 @@
 name: Tmp shots
 on:
   push:
-    branches: [section-icons]
+    branches: [banner-dates]
 jobs:
   shots:
     runs-on: ubuntu-latest
@@ -19,9 +19,8 @@ jobs:
       - working-directory: flutter_business
         run: |
           flutter pub get
-          flutter analyze lib --no-fatal-warnings --no-fatal-infos 2>&1 | grep -E "error •|warning •|category_icon|content_identity|admin_store_management|business_repository" || echo "ANALYZE CLEAN FOR TOUCHED FILES"
-          flutter test test/category_icon_key_test.dart 2>&1 | tail -5
-          (cd ../flutter_app && flutter pub get >/dev/null && flutter analyze lib --no-fatal-warnings --no-fatal-infos 2>&1 | grep -E "error •|store_screen|category_icon" || true; flutter test 2>&1 | tail -4) || true
+          flutter analyze lib --no-fatal-warnings --no-fatal-infos 2>&1 | grep -E "error •|warning •|banner|content_identity|admin_store_management|business_repository" || echo "ANALYZE CLEAN FOR TOUCHED FILES"
+          flutter test test/banner_schedule_test.dart 2>&1 | grep -E "❌|Expected|Actual|passed|failed"
           flutter test --update-goldens test/content_shots_test.dart 2>&1 | tail -40 || true
           SHOT_DESK=1 flutter test --update-goldens test/content_shots_test.dart 2>&1 | tail -20 || true
           ls -la test/shots
