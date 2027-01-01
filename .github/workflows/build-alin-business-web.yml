@@ -50,6 +50,7 @@ jobs:
           flutter test test/pack_pricing_test.dart
           flutter test test/category_icon_key_test.dart
           flutter test test/banner_schedule_test.dart
+          flutter test test/account_roles_test.dart
           flutter test test/supplier_stops_test.dart
           flutter test test/supplier_statement_test.dart
           flutter test test/teacher_home_test.dart

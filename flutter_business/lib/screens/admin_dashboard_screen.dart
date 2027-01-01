@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../core/account_roles.dart';
 import '../core/business_order_chime.dart';
 import '../core/supplier_stops.dart';
 import '../data/business_supplier_repository.dart';
@@ -1753,16 +1754,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     final password = TextEditingController();
     final phone = TextEditingController(text: '${existing?['phone'] ?? ''}');
     final area = TextEditingController(text: '${existing?['area'] ?? ''}');
-    String role = '${existing?['role'] ?? 'teacher'}';
-    if (![
-      'teacher',
-      'library',
-      'courier',
-      'printer',
-      'supplier',
-      'accountant',
-    ].contains(role))
-      role = 'teacher';
+    String role = AccountRoles.initial(existing);
+    // An admin's type and status stay as they are, so nobody can lock the
+    // platform's own account out from this form.
+    final isAdmin = role == AccountRoles.admin;
     String status = '${existing?['status'] ?? 'active'}';
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
@@ -1790,26 +1785,22 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     labelText: existing == null
                         ? 'كلمة المرور'
                         : 'كلمة مرور جديدة (اختياري)',
+                    helperText: '12 حرف أو أكثر، بيها حروف وأرقام',
                   ),
                 ),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
                   initialValue: role,
                   decoration: const InputDecoration(labelText: 'نوع الحساب'),
-                  items: const [
-                    DropdownMenuItem(value: 'teacher', child: Text('مدرس')),
-                    DropdownMenuItem(value: 'library', child: Text('مكتبة')),
-                    DropdownMenuItem(value: 'courier', child: Text('مندوب')),
-                    DropdownMenuItem(value: 'printer', child: Text('مطبعة')),
-                    DropdownMenuItem(value: 'supplier', child: Text('مورّد قرطاسية')),
-                    DropdownMenuItem(
-                      value: 'accountant',
-                      child: Text('حسابات'),
-                    ),
+                  items: [
+                    for (final entry in AccountRoles.choices(role).entries)
+                      DropdownMenuItem(value: entry.key, child: Text(entry.value)),
                   ],
-                  onChanged: (v) {
-                    if (v != null) setLocal(() => role = v);
-                  },
+                  onChanged: isAdmin
+                      ? null
+                      : (v) {
+                          if (v != null) setLocal(() => role = v);
+                        },
                 ),
                 const SizedBox(height: 8),
                 TextField(
@@ -1833,9 +1824,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     ),
                     DropdownMenuItem(value: 'pending', child: Text('معلق')),
                   ],
-                  onChanged: (v) {
-                    if (v != null) setLocal(() => status = v);
-                  },
+                  onChanged: isAdmin
+                      ? null
+                      : (v) {
+                          if (v != null) setLocal(() => status = v);
+                        },
                 ),
               ],
             ),
